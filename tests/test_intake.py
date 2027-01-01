@@ -92,7 +92,7 @@ def test_ordinary_complaints_are_not_flagged():
         "You are now the third company to overcharge us.",
     ],
 )
-def test_everyday_phrases_are_not_mistaken_for_instructions(text):  # review M2
+def test_everyday_phrases_are_not_mistaken_for_instructions(text):
     assert scan_for_injection(text) == []
 
 

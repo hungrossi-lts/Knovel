@@ -136,8 +136,11 @@ def _classification_lines(report: FeedbackReport) -> list[str]:
     found = report.classification
     if found is None:
         return []
-    category = f"- Category: {_code(report.category or found.category)}"
-    if found.secondary_category:
+    lead = report.category or found.category
+    category = f"- Category: {_code(lead)}"
+    if lead is not found.category:
+        category += f" (chosen by the report stage; the classifier led with {_code(found.category)})"
+    elif found.secondary_category:
         category += f" (second candidate: {_code(found.secondary_category)})"
     urgency = f"- Urgency: {_code(report.urgency or found.urgency)}"
     if report.urgency_change_reason:

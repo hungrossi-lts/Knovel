@@ -81,7 +81,7 @@ def test_metadata_flags_are_refused_with_a_file(tmp_path, sample_file, capsys):
     assert "--file" in capsys.readouterr().err
 
 
-def test_a_failed_run_can_be_run_again_with_the_same_command(tmp_path, sample_file, capsys):  # review I4
+def test_a_failed_run_can_be_run_again_with_the_same_command(tmp_path, sample_file, capsys):
     argv = ["run", "--file", str(sample_file), "--runs-dir", str(tmp_path / "runs"), "--quiet"]
     no_credentials = fake_factory([StageError("classify", "authentication failed")], [])
     assert main(argv, llm_factory=no_credentials) == 0
@@ -100,7 +100,7 @@ def test_a_reviewed_run_is_refused_before_any_model_call(tmp_path, sample_file, 
     assert "review decision" in capsys.readouterr().err
 
 
-def test_missing_credentials_still_saves_and_explains(tmp_path, capsys):  # Review Focus 4
+def test_missing_credentials_still_saves_and_explains(tmp_path, capsys):
     failing = fake_factory([StageError("classify", "authentication: invalid x-api-key")], [])
     code = main(
         ["run", "--text", "Charged twice", "--runs-dir", str(tmp_path), "--quiet"], llm_factory=failing

@@ -91,7 +91,7 @@ class LLM:
         except (ValidationError, json.JSONDecodeError) as err:
             self._failed(stage, f"unparseable structured output ({type(err).__name__})", started)
             raise
-        except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as err:
+        except anthropic.AuthenticationError as err:
             raise self._failed(stage, f"{AUTH_REASON} ({type(err).__name__})", started) from err
         except anthropic.AnthropicError as err:
             raise self._failed(stage, f"{type(err).__name__}: {err}", started) from err

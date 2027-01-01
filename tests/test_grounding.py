@@ -93,7 +93,7 @@ def test_ceiling_never_raises_the_models_own_rating():
     assert confidence is Confidence.low and reasons == ["The customer was looked up and not found."]
 
 
-def test_every_flag_with_a_ceiling_gives_its_reason_even_when_the_model_already_rated_low():  # review I5
+def test_every_flag_with_a_ceiling_gives_its_reason_even_when_the_model_already_rated_low():
     confidence, reasons = final_confidence(Confidence.low, [Flag.ambiguous_classification])
     assert confidence is Confidence.low and len(reasons) == 1 and "category" in reasons[0]
     assert final_confidence(Confidence.medium, [Flag.customer_not_found])[1] != []
@@ -105,7 +105,7 @@ def test_a_flag_can_be_given_the_specific_reasons_it_was_raised_for():
     assert confidence is Confidence.low and reasons == [DENIED_LOOKUP_REASON]
 
 
-def test_injection_reasons_say_whether_the_text_or_a_refused_lookup_raised_the_flag():  # review I1
+def test_injection_reasons_say_whether_the_text_or_a_refused_lookup_raised_the_flag():
     assert injection_reasons([], []) == []
     assert injection_reasons([], ["get_customer_history"]) == [DENIED_LOOKUP_REASON]
     text_only = injection_reasons(["role_override"], [])
@@ -159,7 +159,7 @@ def test_a_customer_fact_must_cite_a_customer_record_not_a_policy():
     draft.customer_context.append(ContextFact(fact="Entitled to a full refund.", source_id="POL-REFUND-01"))
     result = validate_grounding(draft, evidence, customer_known=True)
     assert [f.source_id for f in result.draft.customer_context] == ["CUST-1001"]
-    # review I2: the policy was retrieved, so this is a misplaced citation, not an invented one
+    # the policy was retrieved, so this is a misplaced citation, not an invented one
     assert result.stripped_ids == [] and "customer record" in result.notes[0]
     assert "was retrieved" in result.notes[0] and "not a retrieved" not in result.notes[0]
 

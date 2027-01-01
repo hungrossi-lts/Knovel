@@ -367,7 +367,7 @@ paths are tested against a scripted fake client: tool error, record not found,
 coverage follow-up, model failure leading to a degraded report. Tests are
 written before the code they cover.
 
-## Designer's calls (not yet confirmed by the candidate)
+## Designer's calls (accepted when the design was approved)
 
 - Hybrid structure, no framework, manual loop.
 - Four tools rather than three.

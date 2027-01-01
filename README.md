@@ -136,12 +136,16 @@ sequenceDiagram
 1. Every mock record has a stable id (`CUST-1001`, `TKT-2001`, `INV-3001`,
    `SOP-BILLING_ISSUE`, `POL-REFUND-01`).
 2. Each successful tool call adds the records it returned to the evidence log.
-3. The report stage sees only that log and must cite an id for every customer
-   fact, every reference and every suggested action.
+3. The report stage is given that log and the gatherer's short notes, and must
+   cite an id from the log for every customer fact, every reference and every
+   suggested action.
 4. Code then checks each citation. An id that was never retrieved is removed
    and the report is flagged. A retrieved id cited in the wrong section (a
    policy id under "customer context") is removed with a note. An action left
-   with no source is kept but labelled as the agent's own judgement.
+   with no source is kept but labelled as the agent's own judgement. The check
+   is on ids, not wording: a sentence that misquotes a record it really
+   retrieved would pass. Checking the wording against the record is a
+   production step, not done here.
 5. Final confidence is the lower of the model's own rating and the ceiling set
    by any flag. The report lists the model's own reason and the reason for every
    flag that sets a ceiling:
@@ -166,7 +170,7 @@ report leaves `pending_review` is a person's decision.
 | Ambiguous classification | Both categories are carried into the report, confidence is capped at `low`, a clarifying question is added | [sample 03](samples/runs/sample-03-ambiguous/report.md) |
 | No matching customer | The tool returns `found: false` as a normal result. The report says the customer is unknown, leaves customer context empty and suggests identifying them | [sample 02](samples/runs/sample-02-unknown-customer/report.md) |
 | A tool call fails | The error goes back to the model as an error result so it can carry on; the run is flagged and confidence capped | [sample 05](samples/runs/sample-05-tool-failure/trace.txt), run with `--fail-tool search_policies` |
-| A model call fails, is refused or is cut off | The SDK retries transient errors itself. If the stage still fails, the run saves a `needs_manual_triage` report holding the feedback, whatever was already worked out, and the error. Nothing is dropped | `--fail-stage report`, output below |
+| A model call fails, is refused or is cut off | The SDK retries transient errors itself. If the stage still fails, the run saves a `needs_manual_triage` report holding the feedback, the classification and flags already worked out, and the error. Nothing is dropped | `--fail-stage report`, output below |
 | Output does not match the schema | One resend, then treated as a stage failure | unit tests |
 | No credentials | Same degraded report, plus a one-line hint on how to sign in | second output below |
 | Feedback tries to instruct the agent | The text is wrapped as data, flagged, and cannot raise its own priority or approve its own refund | [sample 04](samples/runs/sample-04-abuse-injection/report.md) |
@@ -262,6 +266,7 @@ ticketing system), but it enforces the rule that matters: the agent proposes, a
 person decides.
 
 ```bash
+cp -r samples/runs runs   # work on a copy of the five committed sample reports; no model call needed
 uv run feedback-agent review list
 uv run feedback-agent review show sample-01-happy-path
 uv run feedback-agent review approve sample-01-happy-path --reviewer dana
@@ -269,15 +274,19 @@ uv run feedback-agent review override sample-03-ambiguous --reviewer dana --acti
 uv run feedback-agent review reject sample-04-abuse-injection --reviewer dana --note "Handled by trust and safety"
 ```
 
-A decision is recorded in `report.json` with who made it and when. A report can
+The review commands read the default `runs/` folder, which is why the samples are
+copied there first. A decision is recorded in `report.json` with who made it and when. A report can
 be decided once; a report that failed triage cannot be approved, only overridden
 or rejected.
 
 ## Eval
 
-`evals/labeled.jsonl` holds 15 hand-labelled items covering every category,
+`evals/labeled.jsonl` holds 15 labelled items covering every category,
 including four deliberately borderline ones whose notes say how they were
-labelled.
+labelled. The labels were written during the build by the same coding agent
+that wrote the prompts (see the note on AI assistance), so agreement here shows
+that the classifier follows the stated rubric; it is not a measure against
+independent human labels.
 
 ```bash
 uv run feedback-agent eval          # classification only: 15 model calls

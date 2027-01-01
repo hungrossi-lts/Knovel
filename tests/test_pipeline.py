@@ -174,7 +174,7 @@ def test_tool_failures_and_an_unknown_customer_survive_a_later_stage_failure():
     assert report.flags == [Flag.customer_not_found, Flag.tool_failure]
 
 
-def test_confidence_always_comes_with_the_models_own_reason():  # review I5
+def test_confidence_always_comes_with_the_models_own_reason():
     unsure = GOOD_DRAFT.model_copy(
         update={"confidence": Confidence.medium, "confidence_reason": "Only one invoice is visible."}
     )
@@ -194,13 +194,13 @@ OWN_ID_LOOKUPS = tool_use_msg(
 )
 
 
-def test_an_unknown_customer_id_is_not_found_and_nothing_more():  # review I1
+def test_an_unknown_customer_id_is_not_found_and_nothing_more():
     unknown_id = KNOWN_CUSTOMER.model_copy(update={"customer_id": "CUST-9999"})
     report, _ = pipeline([BILLING_HIGH, NO_CUSTOMER_DRAFT], [OWN_ID_LOOKUPS, text_msg("none")], unknown_id)
     assert report.flags == [Flag.customer_not_found] and report.confidence is Confidence.medium
 
 
-def test_a_refused_lookup_is_explained_as_a_refused_lookup():  # review I1
+def test_a_refused_lookup_is_explained_as_a_refused_lookup():
     snooping = tool_use_msg(("get_customer_history", {"customer_id": "CUST-1003"}))
     report, _ = pipeline([BILLING_HIGH, GOOD_DRAFT], [snooping, ALL_THREE, text_msg("done")])
     assert report.flags == [Flag.possible_prompt_injection] and report.confidence is Confidence.low
@@ -208,7 +208,7 @@ def test_a_refused_lookup_is_explained_as_a_refused_lookup():  # review I1
     assert "other than the submitter" in reasons and "attempt to instruct" not in reasons
 
 
-def test_customer_context_survives_a_failed_lookup_when_history_was_retrieved():  # review I3
+def test_customer_context_survives_a_failed_lookup_when_history_was_retrieved():
     with_invoice = GOOD_DRAFT.model_copy(
         update={"customer_context": [ContextFact(fact="Two December invoices.", source_id="INV-3001")]}
     )
@@ -224,3 +224,11 @@ def test_customer_context_survives_a_failed_lookup_when_history_was_retrieved():
     assert report.flags == [Flag.tool_failure]
     assert [fact.source_id for fact in report.customer_context] == ["INV-3001"]
     assert not any("no customer record was found" in reason for reason in report.confidence_reasons)
+
+
+def test_a_category_changed_by_the_report_stage_is_traced():
+    draft = GOOD_DRAFT.model_copy(update={"category": AMBIGUOUS.secondary_category})
+    report, trace = pipeline([AMBIGUOUS, draft], [ALL_THREE, text_msg("done")])
+    validation = next(e for e in trace.events if e["kind"] == "validation")
+    assert report.category is AMBIGUOUS.secondary_category
+    assert validation["category"] == "churn_risk" and validation["classifier_category"] == "billing_issue"

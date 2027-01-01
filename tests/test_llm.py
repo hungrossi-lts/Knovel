@@ -14,6 +14,9 @@ AN_API_CONNECTION_ERROR = anthropic.APIConnectionError(request=_REQUEST)
 AN_AUTHENTICATION_ERROR = anthropic.AuthenticationError(
     "invalid x-api-key", response=httpx2.Response(401, request=_REQUEST), body=None
 )
+A_PERMISSION_ERROR = anthropic.PermissionDeniedError(
+    "this key cannot use the requested model", response=httpx2.Response(403, request=_REQUEST), body=None
+)
 NO_CREDENTIALS_ERROR = TypeError(
     "Could not resolve authentication method. Expected one of api_key, auth_token, or credentials to be set."
 )
@@ -83,13 +86,23 @@ def test_api_errors_become_stage_errors():
     assert err.value.stage == "gather" and "APIConnectionError" in err.value.reason
 
 
-def test_auth_failure_is_named():  # Review Focus 4
+def test_auth_failure_is_named():
     client = FakeAnthropic(parse_results=[AN_AUTHENTICATION_ERROR])
     with pytest.raises(StageError, match="^classify: authentication"):
         make(client).parse("classify", "s", "u", Classification)
 
 
-def test_missing_credentials_are_named_as_authentication():  # Review Focus 4
+def test_a_permission_error_is_not_reported_as_missing_credentials():
+    client = FakeAnthropic(parse_results=[A_PERMISSION_ERROR])
+    with pytest.raises(StageError) as err:
+        make(client).parse("classify", "s", "u", Classification)
+    assert "authentication" not in err.value.reason
+    assert (
+        "PermissionDeniedError" in err.value.reason and "cannot use the requested model" in err.value.reason
+    )
+
+
+def test_missing_credentials_are_named_as_authentication():
     client = FakeAnthropic(create_results=[NO_CREDENTIALS_ERROR])
     with pytest.raises(StageError, match="^gather: authentication"):
         make(client).converse("gather", "s", [], [])

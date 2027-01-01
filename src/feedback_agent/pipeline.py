@@ -104,6 +104,8 @@ def _triage(
             ok=not grounding.stripped_ids,
             stripped_ids=grounding.stripped_ids,
             notes=grounding.notes,
+            category=draft.category.value,
+            classifier_category=classification.category.value,
             model_confidence=draft.confidence.value,
             final_confidence=confidence.value,
         )

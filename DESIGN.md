@@ -27,11 +27,11 @@ framework would hide exactly the part this exercise is about, and there is no
 second role that needs its own agent.
 
 **Classification is its own step**, so ambiguity is visible before any lookup
-and decides which guideline is required. It costs one extra model call.
+and steers which guideline is fetched. It costs one extra model call.
 
 **Failure is a result, not a crash.** A failed stage produces a
-`needs_manual_triage` report that keeps the customer's words and whatever was
-already worked out.
+`needs_manual_triage` report that keeps the customer's words, the
+classification and the flags.
 
 ## What would change for production
 

@@ -1,5 +1,6 @@
 import pytest
 
+from feedback_agent.models import Category
 from feedback_agent.review import decide
 from feedback_agent.runs import (
     ReportNotFound,
@@ -12,7 +13,7 @@ from feedback_agent.runs import (
     save_run,
 )
 from feedback_agent.trace import Trace
-from tests.samples import DEGRADED_REPORT, REPORT, REPORT_NOT_FOUND
+from tests.samples import AMBIGUOUS, DEGRADED_REPORT, REPORT, REPORT_NOT_FOUND
 
 
 def saved(tmp_path, report=REPORT):
@@ -26,7 +27,7 @@ def test_save_and_load_round_trip(tmp_path):
     assert load_report(tmp_path, REPORT.submission.id) == REPORT
 
 
-def test_non_ascii_feedback_survives_saving(tmp_path):  # Review Focus 3
+def test_non_ascii_feedback_survives_saving(tmp_path):
     report = REPORT.model_copy(deep=True)
     report.submission.text = "Ça marche 🎉"
     saved(tmp_path, report)
@@ -47,7 +48,7 @@ def test_a_report_id_cannot_reach_outside_the_runs_directory(tmp_path, report_id
         load_report(tmp_path / "runs", report_id)
 
 
-def test_a_run_nobody_has_reviewed_can_be_run_again(tmp_path):  # review I4
+def test_a_run_nobody_has_reviewed_can_be_run_again(tmp_path):
     saved(tmp_path, DEGRADED_REPORT.model_copy(update={"submission": REPORT.submission}))
     saved(tmp_path, REPORT)
     assert load_report(tmp_path, REPORT.submission.id) == REPORT
@@ -147,7 +148,7 @@ def test_model_written_text_cannot_add_links_images_or_autolinks():
     assert "<b>" not in text and "&lt;b&gt;now&lt;/b&gt;" in text
 
 
-def test_ordinary_prose_is_not_littered_with_escapes():  # review M3
+def test_ordinary_prose_is_not_littered_with_escapes():
     plain = REPORT.model_copy(deep=True)
     plain.summary = "Alder & Pine's plan_tier is *team*; classed as billing_issue (2*3 seats)."
     assert "Alder & Pine's plan_tier is *team*; classed as billing_issue (2*3 seats)." in render_markdown(
@@ -189,3 +190,18 @@ def test_character_references_are_shown_literally_not_decoded():  # security rev
     text = render_markdown(hostile)
     assert "&amp;#x202E;evil &amp;#91;x&amp;#93;(u) &amp;#60;b&amp;#62; &amp;lt;i&amp;gt; &amp;amp;" in text
     assert "Alder & Pine, R&amp;D; done" in text
+
+
+def test_a_lead_category_chosen_by_the_report_stage_names_the_classifiers_lead():
+    report = REPORT.model_copy(update={"classification": AMBIGUOUS, "category": Category.churn_risk})
+    text = render_markdown(report)
+    assert (
+        "- Category: `churn_risk` (chosen by the report stage; the classifier led with `billing_issue`)"
+        in text
+    )
+    assert "second candidate: `churn_risk`" not in text
+
+
+def test_the_classifiers_own_lead_still_shows_the_second_candidate():
+    report = REPORT.model_copy(update={"classification": AMBIGUOUS})
+    assert "- Category: `billing_issue` (second candidate: `churn_risk`)" in render_markdown(report)

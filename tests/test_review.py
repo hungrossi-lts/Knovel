@@ -66,7 +66,7 @@ def test_degraded_report_cannot_be_approved_but_can_be_overridden(tmp_path):
     assert overridden.status is ReportStatus.overridden
 
 
-def test_second_review_is_refused_and_changes_nothing(tmp_path):  # Review Focus 5
+def test_second_review_is_refused_and_changes_nothing(tmp_path):
     rid = saved(tmp_path)
     decide(tmp_path, rid, "approved", reviewer="dana")
     before = (tmp_path / rid / "report.json").read_text()
@@ -76,7 +76,7 @@ def test_second_review_is_refused_and_changes_nothing(tmp_path):  # Review Focus
 
 
 @pytest.mark.parametrize("report_id", ["nope", "../outside", ""])
-def test_unknown_report_id(tmp_path, report_id):  # Review Focus 5
+def test_unknown_report_id(tmp_path, report_id):
     with pytest.raises(ReportNotFound):
         decide(tmp_path, report_id, "approved", reviewer="dana")
 

@@ -24,7 +24,7 @@ def test_lookup_by_id_and_by_email():
     assert by_email["customer"]["source_id"] == "CUST-1001"
 
 
-def test_lookup_tolerates_case_and_whitespace():  # Review Focus 2
+def test_lookup_tolerates_case_and_whitespace():
     assert lookup_customer(store, " cust-1001 ", None)["found"] is True
     assert lookup_customer(store, None, "  OPS@Meridian-Logistics.example ")["found"] is True
 
@@ -98,7 +98,7 @@ def test_toolbox_not_found_is_a_normal_result():
     assert not outcome.is_error and box.customer_found is False and box.failures == []
 
 
-def test_toolbox_turns_bad_calls_into_error_results():  # Review Focus 1
+def test_toolbox_turns_bad_calls_into_error_results():
     box = ToolBox(store, EvidenceLog(), Trace("t", echo=False))
     assert box.run("delete_customer", {}).is_error
     assert box.run("get_customer_history", {}).is_error
@@ -228,7 +228,7 @@ def test_anonymous_submission_cannot_look_anyone_up():
     assert not empty.is_error and box.customer_found is False
 
 
-def test_history_for_the_submitters_own_unknown_id_is_not_found_not_a_refusal():  # review I1
+def test_history_for_the_submitters_own_unknown_id_is_not_found_not_a_refusal():
     box = ToolBox(store, EvidenceLog(), Trace("t", echo=False), customer_id="CUST-9999")
     box.run("lookup_customer", {"customer_id": "CUST-9999", "email": None})
     outcome = box.run("get_customer_history", {"customer_id": " cust-9999 "})
@@ -236,7 +236,7 @@ def test_history_for_the_submitters_own_unknown_id_is_not_found_not_a_refusal():
     assert box.denials == [] and box.customer_found is False
 
 
-def test_the_submitter_may_be_named_by_either_identifier_of_the_resolved_record():  # review I1
+def test_the_submitter_may_be_named_by_either_identifier_of_the_resolved_record():
     by_email = ToolBox(store, EvidenceLog(), Trace("t", echo=False), email="ops@meridian-logistics.example")
     both = {"customer_id": "CUST-1001", "email": "ops@meridian-logistics.example"}
     assert not by_email.run("lookup_customer", both).is_error and by_email.denials == []
