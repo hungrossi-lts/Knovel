@@ -9,7 +9,7 @@ customer's account without a person approving it.
 Technical assessment submission by Hugo, 1 January 2027.
 
 - Design write-up (one page): [DESIGN.md](DESIGN.md)
-- Full design notes: [docs/superpowers/specs/2027-01-01-feedback-agent-design.md](docs/superpowers/specs/2027-01-01-feedback-agent-design.md)
+- Full design notes: [docs/design-notes.md](docs/design-notes.md)
 
 ## The flow in plain terms
 
@@ -36,8 +36,8 @@ below opens that row up.
 
 ![How every run is recorded and how quality is measured: test cases with known answers go through the real system, which writes a run record of AI calls, lookups, checks and flags and a run summary; the result is scored, saved, compared with the previous run and handed to the team. The live scores are shown on the picture](docs/quality-loop.svg)
 
-Two things make this system checkable instead of merely plausible. Both are
-built, committed and were run against the live model.
+Two things let a reader check this system: a record of every run, and an
+evaluation that scores the results. Both were run against the live model.
 
 **1. Every run leaves a record.** This is the orange row at the bottom of the
 picture. Each run, whether a test or real feedback, writes down every step it
@@ -123,39 +123,24 @@ retention; those should set `FEEDBACK_AGENT_MODEL=claude-opus-5-5`.
 The order of the stages is fixed in code. The model decides *what to look up*
 inside one stage (context gathering); it does not decide what happens next.
 
-```mermaid
-flowchart TD
-    IN(["Feedback text + customer id / email / channel"]) --> A
+![The system step by step: the customer's feedback goes through five steps in a fixed order (intake, classify, gather context, write report, validate), is saved, and waits for a person to review it. Each box is coloured by what it is: code, AI model, data, safety net or a person](docs/system-parts.svg)
 
-    subgraph PIPE["Pipeline: fixed order, in code"]
-        A["1. Intake<br/>validate input, assign id, scan for injection"]:::code
-        B["2. Classify<br/>category, urgency, sentiment, confidence"]:::model
-        C["3. Gather context<br/>tool-calling loop, at most 6 turns"]:::model
-        D["4. Write report<br/>structured draft that cites source ids"]:::model
-        E["5. Validate<br/>strip uncited ids, raise flags, cap confidence"]:::code
-        A --> B --> C --> D --> E
-    end
+The colour of a box says what it is:
 
-    C <-->|"tool calls and results"| TB["ToolBox<br/>runs tools, limits lookups to the submitter,<br/>turns failures into error results, logs evidence"]:::code
-    TB --> CU[("data/customers.json")]
-    TB --> GU[("data/guidelines.json")]
-    TB --> PO[("data/policies.json")]
-    TB -->|"evidence log: every record retrieved,<br/>read again by step 5"| D
+| Colour | What it is | Boxes |
+|---|---|---|
+| Blue | Code with fixed rules. It behaves the same way every time | Intake, Validate, Lookup tools |
+| Green | A call to the AI model | Classify, Gather context, Write report |
+| Purple | Data at rest | The three company record sets, and the saved run |
+| Red | The safety net, also code | Fallback report |
+| Grey | A person | The customer, and the support officer who reviews |
 
-    B -.->|"a stage fails"| DG["Degraded report<br/>needs_manual_triage, feedback kept"]:::code
-    C -.-> DG
-    D -.-> DG
-
-    E --> RUN[("runs/id/<br/>report.md, report.json, trace")]
-    DG --> RUN
-    RUN --> F["6. Human review<br/>approve, override or reject"]:::human
-
-    classDef model fill:#e8def8,stroke:#6750a4,color:#1d192b
-    classDef code fill:#e3f2fd,stroke:#1565c0,color:#0d2a4a
-    classDef human fill:#fff3e0,stroke:#e65100,color:#3e2723
-```
-
-Purple boxes are model calls, blue boxes are plain code, orange is a person.
+The AI never touches the data directly: it asks the
+lookup tools, and they decide what it may see. The list of records that were
+actually retrieved goes straight from the lookup tools to step 5, so the check
+does not depend on what the AI says it read. And each of the three AI steps has
+its own red arrow to the fallback report, so a failed AI call still ends with
+something a person can pick up.
 
 ### The context-gathering loop
 
@@ -176,7 +161,7 @@ sequenceDiagram
         P->>T: run each call
         T->>D: read records
         D-->>T: records, or nothing
-        Note over T: found → add to evidence log<br/>not found → normal result "found: false"<br/>tool raised → error result, is_error
+        Note over T: found: add to evidence log<br/>not found: normal result "found false"<br/>tool raised: error result, is_error
         T-->>P: results
         P->>M: all results in one message
     end
@@ -186,7 +171,7 @@ sequenceDiagram
         P->>M: one nudge naming what is missing
         M-->>P: the missing tool calls
     end
-    P->>P: still missing → flag missing_context
+    P->>P: still missing, so flag missing_context
 ```
 
 ### Where things live
@@ -513,8 +498,8 @@ Checks ran on top of that: an automated security review of each commit, and
 two whole-repository reviews by separate agents with no view of the build
 session, the second one grading the submission against the assessment brief.
 Their findings were fixed with a failing test first. The second review is why
-the trace and the eval harness were extended after the first version. The design notes and the
-plan the agent worked from are in [docs/superpowers](docs/superpowers/).
+the trace and the eval harness were extended after the first version. The design
+notes are in [docs/design-notes.md](docs/design-notes.md).
 
 The five sample runs and the eval numbers are real output from the live API,
 committed as they came out.

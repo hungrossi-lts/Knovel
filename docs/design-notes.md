@@ -1,7 +1,7 @@
-# Agentic Customer Feedback System — Design
+# Agentic Customer Feedback System: design notes
 
 Date: 2027-01-01
-Status: approved by the candidate on 2027-01-01
+Status: final
 
 ## Intent
 
@@ -14,13 +14,13 @@ completeness, and that scope discipline and "not over-engineered" are grading
 lines. So the goal is a small system whose every part can be explained and
 defended in an interview, not the most capable system possible.
 
-The candidate will be asked to explain the trade-offs, so the design must stay
+The trade-offs have to be explained in an interview, so the design must stay
 simple enough to hold in one's head.
 
 ## Goals
 
-- Run the full flow end to end: intake → classify → gather context with tools →
-  structured report → human review.
+- Run the full flow end to end: intake -> classify -> gather context with tools ->
+  structured report -> human review.
 - Real tool calling: the model decides which retrieval tools to call and with
   what arguments, and the results feed its next step.
 - Every claim in the report traceable to a retrieved record, enforced in code.
@@ -52,9 +52,9 @@ simple enough to hold in one's head.
 
 - Time budget is one to two days; deadline is two working days from receipt.
 - Python, which the brief "strongly prefers".
-- Claude API through the official `anthropic` SDK (the candidate's choice).
+- Claude API through the official `anthropic` SDK.
 - Reviewers must be able to run it with one API key and a few commands.
-- Nothing the candidate would struggle to explain.
+- Nothing that would be hard to explain in an interview.
 
 ## What the brief fixes, and what is our choice
 
@@ -82,14 +82,14 @@ ours.
 
 ## Approaches considered
 
-1. **Fixed pipeline** — classify, fetch all three sources in code, write the
+1. **Fixed pipeline**: classify, fetch all three sources in code, write the
    report. Predictable and cheap, but the model never chooses a tool, so it
    fails the brief's tool-use requirement.
-2. **One free ReAct agent** — a single loop with all tools that does everything
+2. **One free ReAct agent**: a single loop with all tools that does everything
    including classification. Clearly agentic, but nothing guarantees all three
    sources get consulted, classification cannot be tested on its own, and a
    failure anywhere loses the whole run.
-3. **Hybrid (chosen)** — fixed stages in code, with a bounded tool-calling loop
+3. **Hybrid (chosen)**: fixed stages in code, with a bounded tool-calling loop
    inside the context-gathering stage. Code owns the order of stages and the
    checks; the model owns the judgement inside each stage.
 
@@ -97,8 +97,7 @@ Also dropped: a hosted agent runtime (Claude Managed Agents), because it hides
 the loop the reviewers want to see and adds set-up for them; and LangGraph,
 because a graph library for three stages is more machinery than the problem has.
 
-The hybrid was recommended and the candidate did not object; it is recorded here
-as the designer's call, to be confirmed on approval.
+The hybrid was chosen.
 
 ## Design
 
@@ -111,7 +110,7 @@ submission
 1. intake        validate input, attach metadata, scan for injection patterns
    │
    ▼
-2. classify      one structured LLM call → category, urgency, confidence
+2. classify      one structured LLM call -> category, urgency, confidence
    │
    ▼
 3. gather        bounded tool loop: the model picks tools and arguments
@@ -144,14 +143,14 @@ Entry point is a CLI. `run` accepts either flags (`--text`, `--customer-id`,
 
 One call using structured output, returning:
 
-- `category` — one of: `bug_report`, `billing_issue`, `feature_request`,
+- `category` is one of: `bug_report`, `billing_issue`, `feature_request`,
   `praise`, `churn_risk`, `abuse_or_policy_violation`, `account_access`, `other`
-- `secondary_category` — optional, when the feedback plausibly fits two
-- `urgency` — `low`, `medium`, `high`, `critical`
-- `sentiment` — `negative`, `neutral`, `positive`
-- `confidence` — `low`, `medium`, `high`
-- `rationale` — one or two sentences
-- `clarifying_question` — optional; what to ask the customer if the text is too
+- `secondary_category`: optional, when the feedback plausibly fits two
+- `urgency`: `low`, `medium`, `high`, `critical`
+- `sentiment`: `negative`, `neutral`, `positive`
+- `confidence`: `low`, `medium`, `high`
+- `rationale`: one or two sentences
+- `clarifying_question`: optional; what to ask the customer if the text is too
   vague to act on
 
 Confidence is a three-level label, not a number: model-reported percentages look
@@ -185,8 +184,8 @@ Tools, all read-only, all with strict schemas:
 | `get_workflow_guideline` | category | the SOP for that category: steps, escalation triggers |
 | `search_policies` | free-text query, optional category | the best-matching policy entries |
 
-Every record returned carries a stable source id (`CUST-…`, `TKT-…`, `SOP-…`,
-`POL-…`). Each tool result is stored in an evidence log keyed by those ids.
+Every record returned carries a stable source id (`CUST-...`, `TKT-...`, `SOP-...`,
+`POL-...`). Each tool result is stored in an evidence log keyed by those ids.
 
 Why four tools and not three: splitting history from the basic lookup gives the
 model a real choice. Praise needs no ticket history; a billing complaint does.
@@ -222,13 +221,13 @@ the evidence log. It returns a `FeedbackReport`:
 
 - `summary`
 - `category`, `urgency`, and `urgency_change_reason` if urgency was raised
-- `customer_context` — a list of facts, each with its source id
-- `references` — policy and guideline ids used, each with one line on how
-- `suggested_actions` — each with the action, rationale, source ids, and whether
+- `customer_context`: a list of facts, each with its source id
+- `references`: policy and guideline ids used, each with one line on how
+- `suggested_actions`: each with the action, rationale, source ids, and whether
   it needs approval
 - `confidence` and `confidence_reasons`
 - `flags`
-- `open_questions` — what the officer might need to find out
+- `open_questions`: what the officer might need to find out
 
 ### 5. Grounding validation and confidence
 
@@ -307,22 +306,22 @@ says so.
 
 A fictional subscription-software company. Three JSON files:
 
-- customers: six to eight records covering the interesting cases — long-tenure
+- customers: six to eight records covering the interesting cases, long-tenure
   enterprise account, new free user, a paying user with many past tickets, one
   with a prior refund, one suspended account. Past tickets and invoices attached.
 - workflow guidelines: one SOP per category.
-- policies: eight to ten entries — refunds, SLA by tier, escalation rules, abuse
+- policies: eight to ten entries, refunds, SLA by tier, escalation rules, abuse
   handling, goodwill credits, feature-request handling, account recovery.
 
 ### Sample runs
 
 Five, each committed with its input, trace and report:
 
-1. Happy path — known enterprise customer, double charge, refund per policy.
-2. Missing record — bug report from an unknown email.
-3. Ambiguous — vague complaint that could be billing or churn risk.
+1. Happy path, known enterprise customer, double charge, refund per policy.
+2. Missing record, bug report from an unknown email.
+3. Ambiguous, vague complaint that could be billing or churn risk.
 4. Abusive feedback containing an injection attempt.
-5. Data source down — a tool failure injected mid-run.
+5. Data source down, a tool failure injected mid-run.
 
 Between them they cover all three required failure cases.
 
@@ -340,9 +339,9 @@ Between them they cover all three required failure cases.
   variable. Sample runs are captured on the default model only; no second model
   is verified.
 - Live calls during the build: the five sample runs and the eval set need real
-  credentials and spend real tokens. The build plan puts them last, after
-  everything that can be tested offline. They run only once the candidate has
-  set up credentials and agreed to the spend; until then the build stops at the
+  credentials and spend real tokens. They come last, after everything that
+  can be tested offline, and run only once credentials are set up; until then
+  the build stops at the
   offline tests and the README's claims about observed behaviour stay unwritten.
 
 ```
@@ -368,7 +367,7 @@ paths are tested against a scripted fake client: tool error, record not found,
 coverage follow-up, model failure leading to a degraded report. Tests are
 written before the code they cover.
 
-## Designer's calls (accepted when the design was approved)
+## Decisions
 
 - Hybrid structure, no framework, manual loop.
 - Four tools rather than three.
@@ -385,7 +384,7 @@ written before the code they cover.
 - `claude-opus-5-6` as the default model. It requires the API account to allow
   30-day data retention.
 
-## Left to the builder
+## Left open until the build
 
 - Exact prompts, file names inside the package, and trace formatting.
 - The wording and contents of the mock records and the labelled set.
@@ -395,16 +394,10 @@ written before the code they cover.
   building: structured-output parsing, strict tool schemas, the fallback
   parameter, and summarised reasoning in responses.
 
-## Open items for the candidate
-
-- The submission deadline date.
-- The repo name and whether it is public.
-- Name to put on the README.
-
 ## Amendments during build
 
-Changes made while building, each with a test. The text above is the design as
-approved; where the two differ, this section is what the code does.
+Changes made while building, each with a test. The text above is the original
+design; where the two differ, this section is what the code does.
 
 - **Every suggested action needs approval.** The draft no longer carries a
   model-set `requires_approval` field: whether a person must approve is not the
@@ -437,7 +430,7 @@ approved; where the two differ, this section is what the code does.
 - **A degraded report keeps the flags already raised** (unknown customer, tool
   failure, refused lookup) when a later stage fails.
 
-## Amendment: evaluation and telemetry upgrade (approved 2027-01-01)
+## Amendment: evaluation and telemetry upgrade (2027-01-01)
 
 Made after a second independent review, which rated evaluation and telemetry as
 the thinnest parts of the submission.
@@ -445,7 +438,7 @@ the thinnest parts of the submission.
 **Approaches considered.** (1) Documents only: add a cost table from the
 existing traces and state the limits. (2) A focused upgrade of the trace and the
 eval harness, about 150 lines, with one live batch. (3) An LLM judge,
-OpenTelemetry export and a larger labelled set. The candidate chose (2). (1)
+OpenTelemetry export and a larger labelled set. (2) was chosen. (1)
 leaves the full-pipeline eval unrun and a wrong flag unscored; (3) is out of
 proportion for a two-day exercise and would grade the model with itself.
 
@@ -482,11 +475,11 @@ proportion for a two-day exercise and would grade the model with itself.
 **Not done, on purpose:** LLM-as-judge scoring, OpenTelemetry export, a price
 table for dollar cost, a larger labelled set, repeated-run statistics.
 
-**Also added on the candidate's request:** a diagram for a non-technical reader
+**Also added:** a diagram for a non-technical reader
 (`docs/feedback-flow.svg`, at the top of the README), with a table that says for
 each step what happens, who does it and what protects the customer.
 
-A second diagram was added later, also on the candidate's request
+A second diagram was added later
 (`docs/quality-loop.svg`, directly under the first): how every run writes its
 step-by-step record, and how the evaluation harness runs the labelled cases
 through the real pipeline, scores them, and compares the result with the
@@ -496,12 +489,16 @@ The full eval was then run a second time, with `--compare` against the first
 run, and committed beside it (`samples/eval-full-run2`). No prompt or label was
 changed in response to either run.
 
-Both diagrams were then revised on the candidate's request: the second gained a
+Both diagrams were then revised: the second gained a
 row for the run record (AI calls, lookups, checks and flags, run summary) and
 carries the live scores; the first gained a bottom row with a run-record box and
 an evaluation box.
 
-## Amendment: stricter coverage check (chosen by the candidate, 2027-01-01)
+A third diagram (`docs/system-parts.svg`, under Architecture in the README)
+replaced the earlier flowchart there. It shows the same steps top to bottom and
+colours each box by what it is: code, AI model, data, safety net or a person.
+
+## Amendment: stricter coverage check (2027-01-01)
 
 The original coverage check counted lookup attempts. The second review pointed
 out that an attempt proves nothing: the model could fetch the guideline for the
