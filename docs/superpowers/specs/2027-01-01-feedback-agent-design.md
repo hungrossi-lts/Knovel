@@ -115,7 +115,7 @@ submission
    │
    ▼
 3. gather        bounded tool loop: the model picks tools and arguments
-   │             code then checks every required source was attempted
+   │             code then checks every required source was retrieved
    ▼
 4. report        one structured LLM call over the feedback + evidence only
    │
@@ -197,7 +197,8 @@ for.
 embeddings.
 
 **Coverage check.** After the loop ends, code checks that the three required
-sources (customer, guideline, policy) were each attempted. If one was not, the
+sources (customer, guideline, policy) were each retrieved (the first version
+counted attempts; the amendment at the end gives the rule). If one was not, the
 model gets one follow-up turn naming what is missing. If it is still missing,
 the run continues with a `missing_context` flag and a capped confidence. Code
 does not silently fetch it on the model's behalf: the point is to see and record
@@ -484,3 +485,32 @@ table for dollar cost, a larger labelled set, repeated-run statistics.
 **Also added on the candidate's request:** a diagram for a non-technical reader
 (`docs/feedback-flow.svg`, at the top of the README), with a table that says for
 each step what happens, who does it and what protects the customer.
+
+## Amendment: stricter coverage check (chosen by the candidate, 2027-01-01)
+
+The original coverage check counted lookup attempts. The second review pointed
+out that an attempt proves nothing: the model could fetch the guideline for the
+wrong category, or run a policy search that returns nothing, and pass.
+
+**Approaches considered**
+1. Keep counting attempts and rely on the eval's required-citation check.
+   Rejected: the eval runs on fifteen items; the check must hold on every run.
+2. Have code fetch the missing guideline itself. Rejected for the reason in the
+   original design: the point is to see and record what the model did.
+3. Check what came back, keep the single follow-up. Chosen.
+
+**The rule**
+- Customer: the lookup answered. `found: false` is an answer. A refused lookup
+  of another customer is not.
+- Guideline: the guideline for the classified category is among the retrieved
+  records. Another category's guideline does not count.
+- Policy: at least one policy record was returned. An empty search is accepted
+  only when the company has no policy for the classified category.
+- A source whose tool raised is left to the `tool_failure` flag. It is not also
+  reported as missing, and the model is not nudged to retry a broken tool.
+- The follow-up message names the category whose guideline is wanted, and the
+  report's confidence reason names each missing source.
+
+**Check on existing output:** the saved tool calls of the five sample runs and
+the fifteen eval runs were replayed through the new rule with no model call.
+None of their results changes.

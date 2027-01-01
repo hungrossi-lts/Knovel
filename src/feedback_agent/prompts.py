@@ -3,7 +3,7 @@
 import hashlib
 import json
 
-from feedback_agent.models import Classification, FeedbackSubmission
+from feedback_agent.models import Category, Classification, FeedbackSubmission
 from feedback_agent.tools import SOURCE_TOOLS, TOOL_DEFINITIONS
 
 _TAG = "customer_feedback"
@@ -196,10 +196,15 @@ def report_user(
     )
 
 
-def coverage_nudge(missing: list[str]) -> str:
-    wanted = "; ".join(f"{source} (call {SOURCE_TOOLS[source]})" for source in missing)
+def coverage_nudge(missing: list[str], category: Category) -> str:
+    wanted = {
+        "customer": "the record of the customer who submitted this feedback",
+        "guideline": f"the workflow guideline for {category.value}",
+        "policy": "at least one company policy (if a search returned nothing, try other keywords)",
+    }
+    asks = "; ".join(f"{wanted[source]} (call {SOURCE_TOOLS[source]})" for source in missing)
     return (
-        f"Before you finish, these required sources have not been consulted: {wanted}. "
+        f"Before you finish, these required sources have not been retrieved: {asks}. "
         "Call them now. If one cannot be fetched, say why in your closing note."
     )
 

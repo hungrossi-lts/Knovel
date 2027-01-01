@@ -1,3 +1,4 @@
+from feedback_agent.models import Category
 from feedback_agent.prompts import (
     CLASSIFY_SYSTEM,
     GATHER_SYSTEM,
@@ -58,9 +59,14 @@ def test_report_user_carries_evidence_notes_and_both_candidate_categories():
 
 
 def test_coverage_nudge_names_what_is_missing():
-    nudge = coverage_nudge(["guideline", "policy"])
+    nudge = coverage_nudge(["guideline", "policy"], Category.billing_issue)
     assert "get_workflow_guideline" in nudge and "search_policies" in nudge
     assert "lookup_customer" not in nudge
+
+
+def test_coverage_nudge_names_the_category_whose_guideline_is_wanted():
+    assert "billing_issue" in coverage_nudge(["guideline"], Category.billing_issue)
+    assert "billing_issue" not in coverage_nudge(["policy"], Category.billing_issue)
 
 
 def test_every_angle_bracket_in_feedback_is_escaped_whatever_the_spelling():

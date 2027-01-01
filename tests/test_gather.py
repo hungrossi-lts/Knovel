@@ -9,7 +9,15 @@ from feedback_agent.prompts import GATHER_SYSTEM
 from feedback_agent.tools import DataStore, ToolBox
 from feedback_agent.trace import Trace
 from tests.fakes import FakeLLM, api_response, text_msg, tool_use_msg
-from tests.samples import ALL_THREE, ANONYMOUS, BILLING_HIGH, KNOWN_CUSTOMER, UNKNOWN_EMAIL, UNKNOWN_LOOKUP
+from tests.samples import (
+    ALL_THREE,
+    ANONYMOUS,
+    BILLING_HIGH,
+    KNOWN_CUSTOMER,
+    PRAISE_LOW,
+    UNKNOWN_EMAIL,
+    UNKNOWN_LOOKUP,
+)
 
 ONLY_CUSTOMER = tool_use_msg(("lookup_customer", {"customer_id": "CUST-1001", "email": None}))
 GUIDELINE_AND_POLICY = tool_use_msg(
@@ -18,7 +26,13 @@ GUIDELINE_AND_POLICY = tool_use_msg(
 )
 
 
-def run(converse_results, submission=KNOWN_CUSTOMER, fail_tools=frozenset(), max_turns=6):
+def run(
+    converse_results,
+    submission=KNOWN_CUSTOMER,
+    fail_tools=frozenset(),
+    max_turns=6,
+    classification=BILLING_HIGH,
+):
     llm = FakeLLM(converse_results=converse_results)
     box = ToolBox(
         DataStore(Path("data")),
@@ -28,7 +42,7 @@ def run(converse_results, submission=KNOWN_CUSTOMER, fail_tools=frozenset(), max
         customer_id=submission.customer_id,
         email=submission.email,
     )
-    return gather_context(llm, box, submission, BILLING_HIGH, max_turns), llm, box
+    return gather_context(llm, box, submission, classification, max_turns), llm, box
 
 
 def test_required_sources_depend_on_whether_the_submission_names_a_customer():
@@ -69,11 +83,7 @@ def test_nudge_can_be_satisfied():
 
 
 def test_anonymous_submission_does_not_require_a_customer():
-    two = tool_use_msg(
-        ("get_workflow_guideline", {"category": "praise"}),
-        ("search_policies", {"query": "feedback", "category": None}),
-    )
-    result, _, _ = run([two, text_msg("done")], submission=ANONYMOUS)
+    result, _, _ = run([GUIDELINE_AND_POLICY, text_msg("done")], submission=ANONYMOUS)
     assert result.missing_sources == [] and result.customer_found is None
 
 
@@ -128,3 +138,69 @@ def test_the_result_says_whether_the_nudge_fired_and_whether_the_cap_was_hit():
     assert (nudged.nudged, nudged.capped) == (True, False)
     capped, _, _ = run([ONLY_CUSTOMER] * 3, max_turns=3)
     assert capped.capped is True and capped.notes == ""
+
+
+WRONG_GUIDELINE = tool_use_msg(
+    ("lookup_customer", {"customer_id": "CUST-1001", "email": None}),
+    ("get_workflow_guideline", {"category": "churn_risk"}),
+    ("search_policies", {"query": "refund", "category": None}),
+)
+RIGHT_GUIDELINE = tool_use_msg(("get_workflow_guideline", {"category": "billing_issue"}))
+EMPTY_POLICY_SEARCH = tool_use_msg(
+    ("lookup_customer", {"customer_id": "CUST-1001", "email": None}),
+    ("get_workflow_guideline", {"category": "billing_issue"}),
+    ("search_policies", {"query": "zzqx", "category": None}),
+)
+
+
+def test_a_guideline_for_another_category_does_not_cover_the_classified_one():
+    result, llm, box = run([WRONG_GUIDELINE, text_msg("done"), text_msg("still done")])
+    assert box.evidence.has("SOP-CHURN_RISK") and not box.evidence.has("SOP-BILLING_ISSUE")
+    assert result.missing_sources == ["guideline"] and result.nudged is True
+    assert "billing_issue" in llm.calls[2][3][-1]["content"]
+
+
+def test_the_nudge_can_fetch_the_guideline_for_the_classified_category():
+    result, _, _ = run([WRONG_GUIDELINE, text_msg("done"), RIGHT_GUIDELINE, text_msg("now done")])
+    assert result.missing_sources == [] and result.nudged is True
+
+
+def test_a_policy_search_that_returns_nothing_does_not_cover_policy():
+    result, _, box = run([EMPTY_POLICY_SEARCH, text_msg("done"), text_msg("still done")])
+    assert box.evidence.ids_from({"search_policies"}) == set()
+    assert result.missing_sources == ["policy"] and result.nudged is True
+
+
+def test_a_refused_lookup_does_not_count_as_consulting_the_customer():
+    someone_else = tool_use_msg(("lookup_customer", {"customer_id": "CUST-1003", "email": None}))
+    result, _, _ = run([someone_else, GUIDELINE_AND_POLICY, text_msg("done"), text_msg("still done")])
+    assert result.denied_tools == ["lookup_customer"] and result.customer_found is None
+    assert result.missing_sources == ["customer"]
+
+
+def test_a_failed_tool_is_reported_as_a_failure_and_not_also_as_a_gap():
+    result, llm, _ = run(
+        [ALL_THREE, text_msg("Policy search failed.")], fail_tools=frozenset({"search_policies"})
+    )
+    assert result.tool_failures == ["search_policies"] and result.missing_sources == []
+    assert result.nudged is False and len(llm.calls) == 2
+
+
+def test_a_completed_search_covers_policy_when_the_company_has_none_for_the_category():
+    praise = tool_use_msg(
+        ("get_workflow_guideline", {"category": "praise"}),
+        ("search_policies", {"query": "thank you", "category": "praise"}),
+    )
+    result, _, box = run([praise, text_msg("done")], submission=ANONYMOUS, classification=PRAISE_LOW)
+    assert box.evidence.ids_from({"search_policies"}) == set()
+    assert result.missing_sources == [] and result.nudged is False
+
+
+def test_policy_is_still_required_for_praise_when_no_search_ran():
+    only_guideline = tool_use_msg(("get_workflow_guideline", {"category": "praise"}))
+    result, _, _ = run(
+        [only_guideline, text_msg("done"), text_msg("still done")],
+        submission=ANONYMOUS,
+        classification=PRAISE_LOW,
+    )
+    assert result.missing_sources == ["policy"]

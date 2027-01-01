@@ -9,10 +9,11 @@ from feedback_agent.grounding import (
     collect_flags,
     final_confidence,
     injection_reasons,
+    missing_reasons,
     settle_urgency,
     validate_grounding,
 )
-from feedback_agent.models import Confidence, ContextFact, Flag, Reference, Urgency
+from feedback_agent.models import Category, Confidence, ContextFact, Flag, Reference, Urgency
 from tests.samples import (
     AMBIGUOUS,
     ANONYMOUS,
@@ -198,3 +199,10 @@ def test_a_gather_loop_cut_off_by_the_turn_cap_is_flagged_as_missing_context():
     capped = dataclasses.replace(GATHER_OK, capped=True)
     flags = collect_flags(BILLING_HIGH, capped, [], GroundingResult(GOOD_DRAFT, [], []), KNOWN_CUSTOMER)
     assert Flag.missing_context in flags
+
+
+def test_each_missing_source_gets_a_reason_that_names_it():
+    reasons = missing_reasons(["customer", "guideline", "policy"], Category.billing_issue)
+    assert len(reasons) == 3 and "billing_issue" in reasons[1]
+    assert "customer" in reasons[0] and "policy" in reasons[2]
+    assert missing_reasons([], Category.billing_issue) == []

@@ -23,7 +23,7 @@ it never decides what happens next and never has the last word.
 |---|---|---|---|
 | 1. Receive and screen | The feedback is recorded exactly as written and scanned for text that tries to give the AI orders | Fixed rules in code | Such text is flagged and reported to the officer. It is never followed |
 | 2. Classify | The AI names the topic, how urgent it is and the customer's tone | AI model | If it is torn between two topics it says so, and the report is marked as uncertain |
-| 3. Gather the facts | The AI chooses what to look up: the customer's record and history, the guideline for this kind of case, and the policies that apply | AI model, inside limits set in code | At most six rounds. It can open only the record of the customer who wrote in. The report is flagged if any of the three kinds of record was not consulted |
+| 3. Gather the facts | The AI chooses what to look up: the customer's record and history, the guideline for this kind of case, and the policies that apply | AI model, inside limits set in code | At most six rounds. It can open only the record of the customer who wrote in. The report is flagged unless the customer lookup answered, the guideline for this kind of case was retrieved and a policy was retrieved |
 | 4. Write the report | A summary, the customer's situation, the rules that apply and suggested next actions | AI model | Every fact and every suggestion must name the record it came from |
 | 5. Check the report | Each record the report cites is compared with the records that were actually looked up, and the final confidence is set | Fixed rules in code | A citation to a record that was never retrieved is removed and the report is flagged. Confidence is lowered when the customer is unknown, the topic is unclear or a lookup failed |
 | 6. A person decides | The report waits in a queue until a support officer approves it, replaces the suggested action or rejects it | A support officer | The system sends nothing to the customer and changes no account. The decision is recorded with who made it and when |
@@ -128,8 +128,8 @@ sequenceDiagram
         P->>M: all results in one message
     end
     M-->>P: short notes, no more tool calls
-    P->>P: coverage check: customer, guideline, policy all consulted?
-    opt a required source was skipped
+    P->>P: coverage check: customer looked up, right guideline and a policy retrieved?
+    opt a required source is missing
         P->>M: one nudge naming what is missing
         M-->>P: the missing tool calls
     end
@@ -176,7 +176,7 @@ sequenceDiagram
 | `ambiguous_classification` | The classifier named a second category or rated itself `low` | low |
 | `customer_not_found` | The lookup ran and found nobody | medium |
 | `anonymous_submission` | No customer id or email came with the feedback | none (informational) |
-| `missing_context` | A required source was never consulted, even after the nudge, or the gathering loop hit its turn limit | low |
+| `missing_context` | A required source was not retrieved, even after the nudge, or the gathering loop hit its turn limit | low |
 | `tool_failure` | A tool call raised | low |
 | `ungrounded_reference` | The draft cited something that was not retrieved | low |
 | `possible_prompt_injection` | The text looks like instructions to the agent, or the agent asked for a customer other than the submitter (the reason says which) | low |
@@ -193,6 +193,7 @@ report leaves `pending_review` is a person's decision.
 | A tool call fails | The error goes back to the model as an error result so it can carry on; the run is flagged and confidence capped | [sample 05](samples/runs/sample-05-tool-failure/trace.txt), run with `--fail-tool search_policies` |
 | A model call fails, is refused or is cut off | The SDK retries transient errors itself. If the stage still fails, the run saves a `needs_manual_triage` report holding the feedback, the classification and flags already worked out, and the error. Nothing is dropped | `--fail-stage report`, output below |
 | Output does not match the schema | One resend, then treated as a stage failure | unit tests |
+| The agent skips a source, fetches the guideline for another category, or its policy search finds nothing | Calling a tool is not enough: code checks what came back. The customer lookup must have answered (`found: false` counts), the guideline for the classified category must be among the records, and at least one policy must have been returned. The model gets one follow-up naming what is missing; if it is still missing, the report is flagged `missing_context`, capped at `low` confidence, and says which source is absent. Two exceptions: a source whose tool raised is reported as `tool_failure` instead, and an empty policy search is accepted when the company has no policy for that category (praise, in the sample data) | unit tests |
 | Context gathering reaches its turn limit | The loop is stopped, the report is written from what was found, flagged `missing_context` and capped at `low` confidence | unit tests |
 | No credentials | Same degraded report, plus a one-line hint on how to sign in | second output below |
 | Feedback tries to instruct the agent | The text is wrapped as data, flagged, and cannot raise its own priority or approve its own refund | [sample 04](samples/runs/sample-04-abuse-injection/report.md) |
@@ -403,7 +404,12 @@ What these numbers do not show:
   report. It does not show that the report quoted it correctly; nothing here
   checks wording.
 - `--compare` is covered by tests but has not been needed yet: there has been
-  one full run and no prompt change since.
+  one full run. The only prompt text changed since is the coverage follow-up
+  message, which did not fire in any saved run and is not part of the prompt
+  fingerprint.
+- The coverage check was tightened after that run. Replaying the saved tool
+  calls of all twenty committed runs through the new check changes none of
+  their results, but the stricter check itself has not been exercised live.
 
 ## Tests
 

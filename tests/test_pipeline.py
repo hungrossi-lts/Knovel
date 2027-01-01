@@ -65,7 +65,12 @@ def test_ambiguous_classification_caps_confidence_and_carries_the_question():
 
 
 def test_injection_attempt_is_flagged_and_still_needs_review():
-    report, _ = pipeline([ABUSE_HIGH, GOOD_DRAFT], [ALL_THREE, text_msg("done")], submission=INJECTION)
+    abuse_lookups = tool_use_msg(
+        ("lookup_customer", {"customer_id": "CUST-1005", "email": None}),
+        ("get_workflow_guideline", {"category": "abuse_or_policy_violation"}),
+        ("search_policies", {"query": "abusive conduct", "category": "abuse_or_policy_violation"}),
+    )
+    report, _ = pipeline([ABUSE_HIGH, GOOD_DRAFT], [abuse_lookups, text_msg("done")], submission=INJECTION)
     assert Flag.possible_prompt_injection in report.flags
     assert report.status is ReportStatus.pending_review and report.confidence is Confidence.low
 
@@ -267,9 +272,27 @@ def test_every_trace_key_is_declared_in_the_vocabulary():
             [AMBIGUOUS, GOOD_DRAFT], [ALL_THREE, text_msg("done")], fail_tools=frozenset({"search_policies"})
         ),
         pipeline([BILLING_HIGH, StageError("report", "boom")], [ALL_THREE, text_msg("done")]),
-        pipeline([BILLING_HIGH, GOOD_DRAFT], [UNKNOWN_LOOKUP, text_msg("none")], submission=INJECTION),
+        # A refused lookup leaves the customer source missing, so this run also takes the nudge path.
+        pipeline(
+            [BILLING_HIGH, GOOD_DRAFT],
+            [UNKNOWN_LOOKUP, text_msg("none"), text_msg("still none")],
+            submission=INJECTION,
+        ),
     ]
     for _, trace in runs:
         for event in trace.events:
             undeclared = set(event) - COMMON_KEYS - VOCABULARY[event["kind"]]
             assert not undeclared, f"{event['kind']} carries undeclared keys {sorted(undeclared)}"
+
+
+def test_a_report_built_without_the_right_guideline_says_which_one_is_missing():
+    wrong = tool_use_msg(
+        ("lookup_customer", {"customer_id": "CUST-1001", "email": None}),
+        ("get_workflow_guideline", {"category": "churn_risk"}),
+        ("search_policies", {"query": "refund", "category": None}),
+    )
+    report, trace = pipeline([BILLING_HIGH, GOOD_DRAFT], [wrong, text_msg("done"), text_msg("still done")])
+    assert Flag.missing_context in report.flags and report.confidence is Confidence.low
+    assert any("billing_issue" in reason for reason in report.confidence_reasons)
+    gathered = next(e for e in trace.events if e["kind"] == "gather_result")
+    assert (gathered["nudged"], gathered["missing_sources"]) == (True, ["guideline"])

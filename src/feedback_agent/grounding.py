@@ -6,6 +6,7 @@ from feedback_agent.classify import is_ambiguous
 from feedback_agent.evidence import EvidenceLog
 from feedback_agent.gather import GatherResult
 from feedback_agent.models import (
+    Category,
     Classification,
     Confidence,
     FeedbackSubmission,
@@ -20,7 +21,7 @@ from feedback_agent.tools import CUSTOMER_TOOLS, REFERENCE_TOOLS
 CONFIDENCE_CEILINGS: dict[Flag, tuple[Confidence, str]] = {
     Flag.ambiguous_classification: (Confidence.low, "The classifier could not settle on one category."),
     Flag.customer_not_found: (Confidence.medium, "The customer was looked up and not found."),
-    Flag.missing_context: (Confidence.low, "A required source was never consulted."),
+    Flag.missing_context: (Confidence.low, "A required source was not retrieved."),
     Flag.tool_failure: (Confidence.low, "A tool call failed while gathering context."),
     Flag.ungrounded_reference: (
         Confidence.low,
@@ -34,6 +35,18 @@ CONFIDENCE_CEILINGS: dict[Flag, tuple[Confidence, str]] = {
 
 
 TURN_CAP_REASON = "The context-gathering loop reached its turn limit before the agent finished."
+
+
+def missing_reasons(missing: list[str], category: Category) -> list[str]:
+    """One plain sentence per required source the run ended without."""
+    reasons = {
+        "customer": "The submitting customer's record was never looked up.",
+        "guideline": f"The handling guideline for {category.value} was not retrieved.",
+        "policy": "No company policy was retrieved.",
+    }
+    return [reasons[source] for source in missing]
+
+
 DENIED_LOOKUP_REASON = (
     "The agent asked for a customer record other than the submitter's; the lookup was refused."
 )

@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from feedback_agent.llm import SCHEMA_FAILED
-from feedback_agent.models import Classification, FeedbackSubmission
+from feedback_agent.models import Category, Classification, FeedbackSubmission
 from feedback_agent.prompts import GATHER_SYSTEM, coverage_nudge, gather_user
 from feedback_agent.tools import SOURCE_TOOLS, TOOL_DEFINITIONS, ToolBox
 
@@ -32,9 +32,26 @@ def required_sources(submission: FeedbackSubmission) -> set[str]:
     return required
 
 
-def _missing(required: set[str], toolbox: ToolBox) -> list[str]:
-    attempted = toolbox.evidence.attempted()
-    return sorted(source for source in required if SOURCE_TOOLS[source] not in attempted)
+def _covered(source: str, toolbox: ToolBox, category: Category) -> bool:
+    """Whether the source was actually retrieved. Calling its tool is not enough."""
+    if source == "customer":
+        return toolbox.customer_found is not None  # the lookup answered; "no such customer" is an answer
+    if source == "guideline":
+        guidelines = toolbox.evidence.records_from({SOURCE_TOOLS["guideline"]})
+        return any(record.get("category") == category.value for record in guidelines)
+    if toolbox.evidence.ids_from({SOURCE_TOOLS["policy"]}):
+        return True
+    # The company may have no policy for this category (praise, in the sample data). A search that ran
+    # and came back empty is then the answer; pushing for more would only fetch an irrelevant policy.
+    searched = SOURCE_TOOLS["policy"] in toolbox.evidence.attempted()
+    return searched and not any(category.value in policy["categories"] for policy in toolbox.store.policies)
+
+
+def _missing(required: set[str], toolbox: ToolBox, category: Category) -> list[str]:
+    """Required sources the run still lacks. A source whose tool errored is left out here:
+    the tool_failure flag reports it, and asking the model to retry a broken tool helps nobody."""
+    failed = {source for source, tool in SOURCE_TOOLS.items() if tool in toolbox.failures}
+    return sorted(source for source in required - failed if not _covered(source, toolbox, category))
 
 
 def _run_tools(toolbox: ToolBox, calls: list[Any]) -> list[dict[str, Any]]:
@@ -78,17 +95,17 @@ def gather_context(
             messages.append({"role": "user", "content": _run_tools(toolbox, calls)})
             continue
         notes = _text(response)
-        missing = _missing(required, toolbox)
+        missing = _missing(required, toolbox, classification.category)
         if not missing or nudged:
             break
-        messages.append({"role": "user", "content": coverage_nudge(missing)})
+        messages.append({"role": "user", "content": coverage_nudge(missing, classification.category)})
         nudged = True
     else:
         capped = True  # the turn limit ended the loop, not the model
     return GatherResult(
         notes=notes,
         turns=turns,
-        missing_sources=_missing(required, toolbox),
+        missing_sources=_missing(required, toolbox, classification.category),
         tool_failures=list(toolbox.failures),
         customer_found=toolbox.customer_found,
         denied_tools=list(toolbox.denials),

@@ -24,9 +24,13 @@ class EvidenceLog:
     def ids(self) -> set[str]:
         return set(self._records)
 
+    def records_from(self, tools: set[str] | frozenset[str]) -> list[dict[str, Any]]:
+        """Records retrieved by the given tools."""
+        return [record for record in self._records.values() if record["retrieved_by"] in tools]
+
     def ids_from(self, tools: set[str] | frozenset[str]) -> set[str]:
         """Ids retrieved by the given tools, so a claim can be checked against the right kind of source."""
-        return {sid for sid, record in self._records.items() if record["retrieved_by"] in tools}
+        return {record["source_id"] for record in self.records_from(tools)}
 
     def attempted(self) -> set[str]:
         return set(self._attempted)

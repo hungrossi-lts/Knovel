@@ -13,6 +13,7 @@ from feedback_agent.grounding import (
     collect_flags,
     final_confidence,
     injection_reasons,
+    missing_reasons,
     settle_urgency,
     validate_grounding,
 )
@@ -119,8 +120,9 @@ def _triage(
         grounding = validate_grounding(draft, evidence, customer_known=gather.customer_found is not False)
         flags = collect_flags(classification, gather, injection_hits, grounding, submission)
         specific = {Flag.possible_prompt_injection: injection_reasons(injection_hits, gather.denied_tools)}
-        if gather.capped:
-            specific[Flag.missing_context] = [TURN_CAP_REASON]
+        gaps = missing_reasons(gather.missing_sources, classification.category)
+        if gaps or gather.capped:
+            specific[Flag.missing_context] = gaps + ([TURN_CAP_REASON] if gather.capped else [])
         confidence, reasons = final_confidence(grounding.draft.confidence, flags, specific)
         trace.event(
             "validation",
