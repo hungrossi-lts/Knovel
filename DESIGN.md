@@ -1,6 +1,6 @@
 # Design write-up
 
-`<NAME>`, `<DATE>`
+Hugo, 1 January 2027
 
 ## Why this structure
 

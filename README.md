@@ -6,7 +6,7 @@ and writes a report a support officer can act on. Every fact in the report
 points at a record the agent actually retrieved, and nothing is done to a
 customer's account without a person approving it.
 
-Technical assessment submission by `<NAME>`, `<DATE>`.
+Technical assessment submission by Hugo, 1 January 2027.
 
 - Design write-up (one page): [DESIGN.md](DESIGN.md)
 - Full design notes: [docs/superpowers/specs/2027-01-01-feedback-agent-design.md](docs/superpowers/specs/2027-01-01-feedback-agent-design.md)
@@ -319,4 +319,16 @@ roll-up. [DESIGN.md](DESIGN.md) says why and what production would need.
 
 ## Use of AI assistance
 
-`<TO BE WRITTEN BY THE CANDIDATE>`
+I built this with Claude Code, Anthropic's coding agent. I chose the LLM
+provider, approved the design before any code was written, and decided how the
+work was run and published. The agent wrote the design notes, the implementation
+plan, the code, the tests and these documents, working from that approved design
+and writing each test before the code it covers.
+
+Two checks ran on top of that: an automated security review of each commit, and
+one whole-branch review by a separate agent with no view of the build session.
+Their findings were fixed with a failing test first. The design notes and the
+plan the agent worked from are in [docs/superpowers](docs/superpowers/).
+
+The five sample runs and the eval numbers are real output from the live API,
+committed as they came out.
