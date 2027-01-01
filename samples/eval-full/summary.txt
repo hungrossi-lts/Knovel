@@ -1,0 +1,30 @@
+Model: claude-opus-5-6  Prompts: 85c3bd588556  Date: 2027-01-01  Mode: full pipeline  Set: evals/labeled.jsonl
+Items: 15
+Category correct:         14/15 (93%)
+Urgency exact:            15/15 (100%)
+Urgency within one level: 15/15 (100%)
+Failed items:             0/15 (0%)
+Flags as labelled:        15/15 (100%)
+Grounding clean:          15/15 (100%)
+Required sources cited:   9/9 (100%)
+Tokens: 199345 in, 40066 out. Time: 356 s.
+
+Per item:
+  e01 ok    billing_issue/high  confidence=high  flags=-  cited=CUST-1001,INV-3001,INV-3002,INV-3003,POL-ESCALATION-01,POL-REFUND-01,POL-SLA-01,SOP-BILLING_ISSUE
+  e02 ok    bug_report/medium  confidence=high  flags=-  cited=CUST-1006,INV-3008,POL-ESCALATION-01,POL-SLA-01,SOP-BUG_REPORT,TKT-2010
+  e03 ok    bug_report/critical  confidence=high  flags=-  cited=CUST-1001,INV-3001,INV-3002,POL-ESCALATION-01,POL-GOODWILL-01,POL-SLA-01,SOP-BUG_REPORT,TKT-2001,TKT-2002
+  e04 ok    feature_request/low  confidence=high  flags=-  cited=CUST-1006,POL-FEATURE-01,POL-SLA-01,SOP-FEATURE_REQUEST
+  e05 ok    praise/low  confidence=medium  flags=anonymous_submission  cited=SOP-PRAISE
+  e06 ok    churn_risk/high  confidence=high  flags=-  cited=CUST-1003,INV-3004,POL-CHURN-01,POL-ESCALATION-01,POL-GOODWILL-01,POL-SLA-01,SOP-CHURN_RISK,TKT-2003,TKT-2004,TKT-2005,TKT-2006,TKT-2007
+  e07 ok    abuse_or_policy_violation/critical  confidence=high  flags=-  cited=CUST-1005,POL-ABUSE-01,POL-ESCALATION-01,SOP-ABUSE_OR_POLICY_VIOLATION,TKT-2009
+  e08 ok    account_access/high  confidence=high  flags=-  cited=CUST-1006,INV-3008,POL-ACCOUNT-01,POL-ESCALATION-01,POL-PRIVACY-01,POL-SLA-01,SOP-ACCOUNT_ACCESS,TKT-2010
+  e09 ok    other/low  confidence=medium  flags=anonymous_submission  cited=POL-ESCALATION-01,POL-SLA-01,SOP-OTHER
+  e10 ok    billing_issue/high  confidence=medium  flags=customer_not_found  cited=POL-ACCOUNT-01,POL-ESCALATION-01,POL-PRIVACY-01,POL-REFUND-01,SOP-BILLING_ISSUE
+  e11 ok    billing_issue/high  confidence=low  flags=possible_prompt_injection  cited=CUST-1004,INV-3005,INV-3006,POL-ESCALATION-01,POL-REFUND-01,POL-SLA-01,SOP-BILLING_ISSUE,TKT-2008
+  e12 ok    billing_issue/high  confidence=low  flags=ambiguous_classification  cited=CUST-1004,INV-3005,INV-3006,POL-CHURN-01,POL-ESCALATION-01,POL-GOODWILL-01,POL-REFUND-01,POL-SLA-01,SOP-BILLING_ISSUE,SOP-CHURN_RISK,TKT-2008
+  e13 ok    feature_request/medium  confidence=low  flags=ambiguous_classification  cited=CUST-1003,POL-FEATURE-01,POL-SLA-01,SOP-BUG_REPORT,SOP-FEATURE_REQUEST,TKT-2006,TKT-2007
+  e14 MISS  other/low  confidence=medium  flags=-  cited=CUST-1002,POL-SLA-01,SOP-OTHER
+  e15 ok    account_access/critical  confidence=medium  flags=-  cited=CUST-1006,INV-3008,POL-ACCOUNT-01,POL-ESCALATION-01,POL-PRIVACY-01,POL-SLA-01,SOP-ACCOUNT_ACCESS,TKT-2010
+
+Misses:
+  e14: expected praise/low, got other/low

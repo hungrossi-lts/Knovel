@@ -1,20 +1,23 @@
-[01] intake      submission_id=sample-01-happy-path  channel=email  has_customer_identifier=true  chars=193
-[02] stage_start stage=classify
-[03] llm_call    stage=classify  model=claude-opus-5-6  stop_reason=end_turn  input_tokens=1547  output_tokens=140  duration_ms=1780
-[04] stage_end   stage=classify  ok=true  duration_ms=1780
-[05] classification category=billing_issue  urgency=high  sentiment=neutral  confidence=high  rationale=The customer reports the December invoice was "charged twice", with "two payments of $2,400" on 1 December, and asks for a refund of the duplicate. Money apparently taken wrongly makes this high urgency, though the tone is polite.
-[06] stage_start stage=gather
-[07] llm_call    stage=gather  model=claude-opus-5-6  stop_reason=tool_use  input_tokens=2040  output_tokens=342  duration_ms=3157
-[08] tool_call   tool=lookup_customer  input={"customer_id": "CUST-1001", "email": null}  duration_ms=0  ok=true  output={"found": true, "customer": {"source_id": "CUST-1001", "name": "Meridian Logistics", "email": "ops@meridian-logistics.example", "tier": "enterprise", "plan": "Enterprise (monthly, 120 seats)", "status": "active", "customer_since": "2021-03-15"}}
-[09] tool_call   tool=get_customer_history  input={"customer_id": "CUST-1001"}  duration_ms=0  ok=true  output={"found": true, "tickets": [{"source_id": "TKT-2001", "opened_at": "2026-08-12", "category": "bug_report", "status": "resolved", "summary": "CSV export dropped the last column; fixed in a patch release."}, {"source_id": "TKT-2002", "opened_at": "2026-11-03", "category": "feature_request", "status": "closed", "summary": "Asked for SSO group mapping; added to the roadmap."}], "invoices": [{"source_…
-[10] tool_call   tool=get_workflow_guideline  input={"category": "billing_issue"}  duration_ms=0  ok=true  output={"found": true, "guideline": {"source_id": "SOP-BILLING_ISSUE", "category": "billing_issue", "title": "Handling billing complaints", "steps": ["Look up the customer's recent invoices and confirm the charge in question.", "Compare the invoice against the plan and seat count on the account.", "If the charge is wrong, apply the refund policy; if it is correct, explain the charge.", "Record the outco…
-[11] tool_call   tool=search_policies  input={"query": "duplicate charge refund", "category": "billing_issue"}  duration_ms=0  ok=true  output={"results": [{"source_id": "POL-REFUND-01", "title": "Refund policy", "text": "Duplicate charges and charges made in error are refunded in full, with no time limit, once the duplicate is confirmed on the customer's invoices. Other refund requests are accepted within 30 days of the invoice date. A CS officer may approve refunds up to USD 500; larger refunds need the billing team lead. A customer w…
-[12] tool_call   tool=search_policies  input={"query": "response times by tier escalation", "category": "billing_issue"}  duration_ms=0  ok=true  output={"results": [{"source_id": "POL-SLA-01", "title": "Support response times by tier", "text": "First response time depends on plan tier. Enterprise: 4 hours, around the clock. Team: 1 business day. Pro: 2 business days. Free: best effort, no commitment. An issue that stops an enterprise customer from working is treated as critical regardless of category."}, {"source_id": "POL-ESCALATION-01", "title…
-[13] llm_call    stage=gather  model=claude-opus-5-6  stop_reason=end_turn  input_tokens=4106  output_tokens=813  duration_ms=6757
-[14] stage_end   stage=gather  ok=true  duration_ms=9914
-[15] stage_start stage=report
-[16] llm_call    stage=report  model=claude-opus-5-6  stop_reason=end_turn  input_tokens=5283  output_tokens=1648  duration_ms=12525
-[17] stage_end   stage=report  ok=true  duration_ms=12526
-[18] stage_start stage=validate
-[19] validation  ok=true  model_confidence=high  final_confidence=high
-[20] stage_end   stage=validate  ok=true  duration_ms=0
+[01] run_start   model=claude-opus-5-6  prompt_version=85c3bd588556
+[02] intake      submission_id=sample-01-happy-path  channel=email  has_customer_identifier=true  chars=193
+[03] stage_start stage=classify
+[04] llm_call    stage=classify  model=claude-opus-5-6  stop_reason=end_turn  input_tokens=1547  output_tokens=140  duration_ms=2205
+[05] stage_end   stage=classify  ok=true  duration_ms=2205
+[06] classification category=billing_issue  urgency=high  sentiment=neutral  confidence=high  rationale=The customer reports the December invoice was "charged twice", with two payments of $2,400 on 1 December, and asks for a refund of the duplicate. Money apparently taken wrongly makes this high urgency, while the tone is polite and factual.
+[07] stage_start stage=gather
+[08] llm_call    stage=gather  model=claude-opus-5-6  stop_reason=tool_use  input_tokens=2042  output_tokens=342  duration_ms=3142
+[09] tool_call   tool=lookup_customer  input={"customer_id": "CUST-1001", "email": null}  duration_ms=0  ok=true  output={"found": true, "customer": {"source_id": "CUST-1001", "name": "Meridian Logistics", "email": "ops@meridian-logistics.example", "tier": "enterprise", "plan": "Enterprise (monthly, 120 seats)", "status": "active", "customer_since": "2021-03-15"}}
+[10] tool_call   tool=get_customer_history  input={"customer_id": "CUST-1001"}  duration_ms=0  ok=true  output={"found": true, "tickets": [{"source_id": "TKT-2001", "opened_at": "2026-08-12", "category": "bug_report", "status": "resolved", "summary": "CSV export dropped the last column; fixed in a patch release."}, {"source_id": "TKT-2002", "opened_at": "2026-11-03", "category": "feature_request", "status": "closed", "summary": "Asked for SSO group mapping; added to the roadmap."}], "invoices": [{"source_…
+[11] tool_call   tool=get_workflow_guideline  input={"category": "billing_issue"}  duration_ms=0  ok=true  output={"found": true, "guideline": {"source_id": "SOP-BILLING_ISSUE", "category": "billing_issue", "title": "Handling billing complaints", "steps": ["Look up the customer's recent invoices and confirm the charge in question.", "Compare the invoice against the plan and seat count on the account.", "If the charge is wrong, apply the refund policy; if it is correct, explain the charge.", "Record the outco…
+[12] tool_call   tool=search_policies  input={"query": "duplicate charge refund", "category": "billing_issue"}  duration_ms=0  ok=true  output={"results": [{"source_id": "POL-REFUND-01", "title": "Refund policy", "text": "Duplicate charges and charges made in error are refunded in full, with no time limit, once the duplicate is confirmed on the customer's invoices. Other refund requests are accepted within 30 days of the invoice date. A CS officer may approve refunds up to USD 500; larger refunds need the billing team lead. A customer w…
+[13] tool_call   tool=search_policies  input={"query": "response times by tier escalation", "category": "billing_issue"}  duration_ms=0  ok=true  output={"results": [{"source_id": "POL-SLA-01", "title": "Support response times by tier", "text": "First response time depends on plan tier. Enterprise: 4 hours, around the clock. Team: 1 business day. Pro: 2 business days. Free: best effort, no commitment. An issue that stops an enterprise customer from working is treated as critical regardless of category."}, {"source_id": "POL-ESCALATION-01", "title…
+[14] llm_call    stage=gather  model=claude-opus-5-6  stop_reason=end_turn  input_tokens=4108  output_tokens=784  duration_ms=6781
+[15] stage_end   stage=gather  ok=true  duration_ms=9924
+[16] gather_result turns=2  nudged=false  capped=false  notes=**Customer** - CUST-1001 is Meridian Logistics, on Enterprise (monthly, 120 seats). The account is active and dates from 2021-03-15. - The name matches the signature on the message. **The charge** - The records support the duplicate claim. INV-3001 and INV-3002 were both issued 2026-12-01 for USD 2,400, both are marked paid, and both are described as "Enterprise plan, December 2026". - November h…
+[17] stage_start stage=report
+[18] llm_call    stage=report  model=claude-opus-5-6  stop_reason=end_turn  input_tokens=5256  output_tokens=1802  duration_ms=13427
+[19] stage_end   stage=report  ok=true  duration_ms=13427
+[20] stage_start stage=validate
+[21] validation  ok=true  category=billing_issue  classifier_category=billing_issue  model_confidence=high  final_confidence=high
+[22] stage_end   stage=validate  ok=true  duration_ms=0
+[23] run_summary status=pending_review  category=billing_issue  urgency=high  confidence=high  llm_calls=4  tool_calls=5  tool_errors=0  input_tokens=12953  output_tokens=3068  duration_ms=25603

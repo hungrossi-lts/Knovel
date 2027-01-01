@@ -1,0 +1,99 @@
+{
+  "submission": {
+    "id": "eval-e02",
+    "text": "The PDF export cuts off the last page of every report. We can get around it by exporting twice, but it is annoying.",
+    "customer_id": "CUST-1006",
+    "email": null,
+    "channel": "web_form",
+    "received_at": "2027-01-01T10:38:52.954220Z"
+  },
+  "status": "pending_review",
+  "classification": {
+    "category": "bug_report",
+    "secondary_category": null,
+    "urgency": "medium",
+    "sentiment": "negative",
+    "confidence": "high",
+    "rationale": "The customer reports that PDF export \"cuts off the last page of every report\", which is a product defect; they \"can get around it by exporting twice\", so it has a workaround and does not block them.",
+    "clarifying_question": null
+  },
+  "summary": "Alder & Pine Architects, a Team plan customer with 12 seats, reports that PDF export cuts off the last page of every report. They can work around it by exporting twice, but find this annoying. No earlier ticket about PDF export appears in the retrieved history, and none of the retrieved escalation triggers appear to be met.",
+  "category": "bug_report",
+  "urgency": "medium",
+  "urgency_change_reason": null,
+  "customer_context": [
+    {
+      "fact": "Alder & Pine Architects is on the Team plan (annual, 12 seats) with an active account.",
+      "source_id": "CUST-1006"
+    },
+    {
+      "fact": "Customer since 2022-09-05.",
+      "source_id": "CUST-1006"
+    },
+    {
+      "fact": "The only past ticket retrieved is an account lockout opened 2026-07-22, now resolved and unrelated to PDF export.",
+      "source_id": "TKT-2010"
+    },
+    {
+      "fact": "The annual Team plan renewal for 2026-2027 (USD 2,280, issued 2026-09-05) is paid.",
+      "source_id": "INV-3008"
+    }
+  ],
+  "references": [
+    {
+      "source_id": "SOP-BUG_REPORT",
+      "used_for": "Steps for handling the bug report and checking its escalation triggers."
+    },
+    {
+      "source_id": "POL-SLA-01",
+      "used_for": "First response time for the Team tier: 1 business day."
+    },
+    {
+      "source_id": "POL-ESCALATION-01",
+      "used_for": "Checking whether escalation is required; the feedback mentions no data loss, security concern, outage or intention to cancel."
+    }
+  ],
+  "suggested_actions": [
+    {
+      "action": "Log the bug with engineering, noting the Team plan tier, the missing last page on every PDF export and the export-twice workaround.",
+      "rationale": "The guideline calls for logging the bug with plan tier and any reproduction steps, and no existing ticket for this problem was found in the retrieved history.",
+      "source_ids": [
+        "SOP-BUG_REPORT",
+        "CUST-1006"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Reply to the customer within 1 business day of receipt (2027-01-01 10:38 UTC) with the ticket reference and the response time for their tier.",
+      "rationale": "The guideline requires sharing both, and the Team tier has a first response time of 1 business day.",
+      "source_ids": [
+        "SOP-BUG_REPORT",
+        "POL-SLA-01",
+        "CUST-1006"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "In the same reply, ask for the browser or app version, the report type and length, when the problem started, whether all users are affected, and whether the second export comes out complete.",
+      "rationale": "The guideline asks to confirm what the customer was doing, what they expected and what happened; the feedback leaves out these details, which would help engineering reproduce the problem.",
+      "source_ids": [
+        "SOP-BUG_REPORT"
+      ],
+      "agent_judgement": false
+    }
+  ],
+  "confidence": "high",
+  "confidence_reasons": [
+    "The model rated its own confidence high: The customer record, the bug report guideline and the response time policy were all found and point the same way, though some reproduction details are missing."
+  ],
+  "flags": [],
+  "open_questions": [
+    "Is this already a known bug, and is a fix planned? The evidence does not include engineering's bug tracker.",
+    "Does exporting twice produce a complete second file, or does the customer do something else to recover the last page?",
+    "Which browser or app version, report types and report lengths are affected, and when did the problem start?",
+    "Are all 12 seats affected or only some users?",
+    "Does 2027-01-01 count as a business day for the response time? The retrieved policy does not define business days or holidays."
+  ],
+  "error": null,
+  "reviews": []
+}
