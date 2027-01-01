@@ -1,0 +1,188 @@
+"""Command line: triage one piece of feedback, work the review queue, run the eval set."""
+
+import argparse
+import dataclasses
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from feedback_agent.config import Settings
+from feedback_agent.intake import build_submission, load_submission
+from feedback_agent.llm import LLM, make_client
+from feedback_agent.models import Channel, FeedbackReport
+from feedback_agent.pipeline import run_pipeline
+from feedback_agent.review import decide, list_pending
+from feedback_agent.runs import ReportNotFound, RunExists, load_report, render_markdown, run_exists, save_run
+from feedback_agent.tools import TOOL_DEFINITIONS, DataSourceError, DataStore
+from feedback_agent.trace import Trace
+
+LLMFactory = Callable[[Settings, Trace, frozenset[str]], Any]
+
+EXIT_OK = 0
+EXIT_BAD_INPUT = 2
+STAGES = ("classify", "gather", "report")
+CREDENTIALS_HINT = "No working Claude credentials. Run: ant auth login   # or set ANTHROPIC_API_KEY"
+FAULT_HELP = "Exists to demonstrate failure handling: make {what} fail on purpose. Repeatable."
+
+
+def default_llm_factory(settings: Settings, trace: Trace, fail_stages: frozenset[str]) -> LLM:
+    return LLM(make_client(), settings, trace, fail_stages)
+
+
+def _add_runs_dir(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--runs-dir", type=Path, default=None, help="Where runs are stored (default: runs).")
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="feedback-agent",
+        description="Triage customer feedback into a grounded report for a support officer to review.",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    _add_run_command(commands)
+    _add_review_command(commands)
+    _add_eval_command(commands)
+    return parser
+
+
+def _add_run_command(commands: Any) -> None:
+    run = commands.add_parser("run", help="Triage one piece of feedback.")
+    source = run.add_mutually_exclusive_group(required=True)
+    source.add_argument("--text", help="The feedback text.")
+    source.add_argument("--file", type=Path, help="A JSON file holding the text and its metadata.")
+    run.add_argument("--customer-id", help="Customer id supplied with the feedback (with --text).")
+    run.add_argument("--email", help="Customer email supplied with the feedback (with --text).")
+    run.add_argument("--channel", choices=[c.value for c in Channel], help="Where it arrived (with --text).")
+    run.add_argument(
+        "--fail-tool",
+        action="append",
+        default=[],
+        choices=[tool["name"] for tool in TOOL_DEFINITIONS],
+        help=FAULT_HELP.format(what="this tool"),
+    )
+    run.add_argument(
+        "--fail-stage",
+        action="append",
+        default=[],
+        choices=STAGES,
+        help=FAULT_HELP.format(what="the model call of this stage"),
+    )
+    run.add_argument("--data-dir", type=Path, default=None, help="Mock data folder (default: data).")
+    run.add_argument("--quiet", action="store_true", help="Do not print the trace while running.")
+    _add_runs_dir(run)
+
+
+def _add_review_command(commands: Any) -> None:
+    review = commands.add_parser("review", help="Work the human review queue.")
+    actions = review.add_subparsers(dest="action", required=True)
+    _add_runs_dir(actions.add_parser("list", help="Reports waiting for a decision."))
+    show = actions.add_parser("show", help="Print one report.")
+    show.add_argument("report_id")
+    _add_runs_dir(show)
+    for name, text in (
+        ("approve", "Accept the report as it stands."),
+        ("override", "Replace the suggested action with your own."),
+        ("reject", "Discard the report."),
+    ):
+        decision = actions.add_parser(name, help=text)
+        decision.add_argument("report_id")
+        decision.add_argument("--reviewer", required=True, help="Who is deciding.")
+        decision.add_argument("--note", help="Why (required when rejecting).")
+        if name == "override":
+            decision.add_argument(
+                "--action", required=True, dest="replacement_action", help="What should be done instead."
+            )
+        _add_runs_dir(decision)
+
+
+def _add_eval_command(commands: Any) -> None:
+    evaluate = commands.add_parser("eval", help="Score the agent on the small labelled set (costs tokens).")
+    evaluate.add_argument("--set", type=Path, default=Path("evals/labeled.jsonl"), dest="items_path")
+    evaluate.add_argument(
+        "--full", action="store_true", help="Run the whole pipeline, not only classification."
+    )
+    evaluate.add_argument("--data-dir", type=Path, default=None, help="Mock data folder (default: data).")
+
+
+def _settings(args: argparse.Namespace) -> Settings:
+    overrides = {
+        key: value for key in ("runs_dir", "data_dir") if (value := getattr(args, key, None)) is not None
+    }
+    return dataclasses.replace(Settings.from_env(), **overrides)
+
+
+def _run(args: argparse.Namespace, llm_factory: LLMFactory) -> int:
+    settings = _settings(args)
+    if args.file is not None:
+        if args.customer_id or args.email or args.channel:
+            raise ValueError(
+                "--customer-id, --email and --channel apply only with --text; a --file carries its own"
+            )
+        submission = load_submission(args.file, settings.max_text_chars)
+    else:
+        submission = build_submission(
+            args.text,
+            customer_id=args.customer_id,
+            email=args.email,
+            channel=args.channel or Channel.web_form.value,
+            max_chars=settings.max_text_chars,
+        )
+    if run_exists(settings.runs_dir, submission.id):
+        raise RunExists(submission.id, settings.runs_dir / submission.id)
+    store = DataStore(settings.data_dir)
+    trace = Trace(submission.id, echo=not args.quiet)
+    llm = llm_factory(settings, trace, frozenset(args.fail_stage))
+    report = run_pipeline(submission, llm, store, trace, settings, frozenset(args.fail_tool))
+    directory = save_run(report, trace, settings.runs_dir)
+    print(render_markdown(report))
+    print(f"Saved to {directory}", file=sys.stderr)
+    if report.error and "authentication" in report.error:
+        print(CREDENTIALS_HINT, file=sys.stderr)
+    return EXIT_OK
+
+
+def _queue_line(report: FeedbackReport) -> str:
+    flags = ", ".join(report.flags) or "-"
+    return (
+        f"{report.submission.id}  {report.status}  category={report.category or '-'}  "
+        f"urgency={report.urgency or '-'}  confidence={report.confidence}  flags={flags}"
+    )
+
+
+def _review(args: argparse.Namespace) -> int:
+    runs_dir = _settings(args).runs_dir
+    if args.action == "list":
+        pending = list_pending(runs_dir)
+        print("\n".join(_queue_line(report) for report in pending) or "No reports are waiting for review.")
+        return EXIT_OK
+    if args.action == "show":
+        print(render_markdown(load_report(runs_dir, args.report_id)))
+        return EXIT_OK
+    decision = {"approve": "approved", "override": "overridden", "reject": "rejected"}[args.action]
+    report = decide(
+        runs_dir,
+        args.report_id,
+        decision,
+        reviewer=args.reviewer,
+        note=args.note,
+        replacement_action=getattr(args, "replacement_action", None),
+    )
+    print(f"Report {report.submission.id} is now {report.status}.")
+    return EXIT_OK
+
+
+def main(argv: list[str] | None = None, llm_factory: LLMFactory | None = None) -> int:
+    args = _build_parser().parse_args(argv)
+    factory = llm_factory or default_llm_factory
+    try:
+        if args.command == "run":
+            return _run(args, factory)
+        if args.command == "review":
+            return _review(args)
+        from feedback_agent.evalrun import main_eval  # imported here: only this command needs it
+
+        return main_eval(args, factory, _settings(args))
+    except (ValueError, ReportNotFound, RunExists, DataSourceError) as err:
+        print(f"error: {' '.join(str(err).split())}", file=sys.stderr)
+        return EXIT_BAD_INPUT

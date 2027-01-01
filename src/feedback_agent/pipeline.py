@@ -1,12 +1,19 @@
 """The fixed order of stages. The model works inside the stages; it never decides the order."""
 
+from dataclasses import dataclass
 from typing import Any
 
 from feedback_agent.classify import classify, is_ambiguous
 from feedback_agent.config import Settings
 from feedback_agent.evidence import EvidenceLog
 from feedback_agent.gather import gather_context
-from feedback_agent.grounding import collect_flags, final_confidence, settle_urgency, validate_grounding
+from feedback_agent.grounding import (
+    GroundingResult,
+    collect_flags,
+    final_confidence,
+    settle_urgency,
+    validate_grounding,
+)
 from feedback_agent.intake import scan_for_injection
 from feedback_agent.llm import StageError
 from feedback_agent.models import (
@@ -24,6 +31,14 @@ from feedback_agent.trace import Trace
 DEGRADED_SUMMARY = (
     "Automatic triage failed at the {stage} stage; the original feedback is attached for manual handling."
 )
+
+
+@dataclass
+class _Progress:
+    """What a run has established so far, kept so a failed run can still report it."""
+
+    classification: Classification | None = None
+    toolbox: ToolBox | None = None
 
 
 def run_pipeline(
@@ -44,12 +59,12 @@ def run_pipeline(
         chars=len(submission.text),
         injection_patterns=injection_hits,
     )
-    done: dict[str, Classification] = {}
+    progress = _Progress()
     try:
-        return _triage(submission, llm, store, trace, settings, fail_tools, injection_hits, done)
+        return _triage(submission, llm, store, trace, settings, fail_tools, injection_hits, progress)
     except StageError as err:
         trace.event("error", stage=err.stage, reason=err.reason)
-        return _degraded(submission, done.get("classification"), injection_hits, err, trace)
+        return _degraded(submission, progress, injection_hits, err, trace)
 
 
 def _triage(
@@ -60,17 +75,18 @@ def _triage(
     settings: Settings,
     fail_tools: frozenset[str],
     injection_hits: list[str],
-    done: dict[str, Classification],
+    progress: _Progress,
 ) -> FeedbackReport:
     with trace.stage("classify"):
         classification = classify(llm, submission)
-    done["classification"] = classification
+    progress.classification = classification
     trace.event("classification", **classification.model_dump(mode="json", exclude_none=True))
 
     evidence = EvidenceLog()
     toolbox = ToolBox(
         store, evidence, trace, fail_tools, customer_id=submission.customer_id, email=submission.email
     )
+    progress.toolbox = toolbox
     with trace.stage("gather"):
         gather = gather_context(llm, toolbox, submission, classification, settings.max_turns)
     with trace.stage("report"):
@@ -89,6 +105,18 @@ def _triage(
         )
         _trace_flags(trace, flags)
 
+    return _assemble(submission, classification, grounding, flags, confidence, reasons)
+
+
+def _assemble(
+    submission: FeedbackSubmission,
+    classification: Classification,
+    grounding: GroundingResult,
+    flags: list[Flag],
+    confidence: Confidence,
+    reasons: list[str],
+) -> FeedbackReport:
+    """Build the saved report from the cleaned draft and what code decided about it."""
     clean = grounding.draft
     urgency = settle_urgency(classification.urgency, clean.urgency)
     raised = urgency.rank > classification.urgency.rank
@@ -120,16 +148,19 @@ def _trace_flags(trace: Trace, flags: list[Flag]) -> None:
 
 def _degraded(
     submission: FeedbackSubmission,
-    classification: Classification | None,
+    progress: _Progress,
     injection_hits: list[str],
     err: StageError,
     trace: Trace,
 ) -> FeedbackReport:
     """What a human gets when a stage fails: the feedback, what is known so far, and why it stopped."""
+    classification, toolbox = progress.classification, progress.toolbox
     raised = {
         Flag.ambiguous_classification: classification is not None and is_ambiguous(classification),
+        Flag.customer_not_found: toolbox is not None and toolbox.customer_found is False,
         Flag.anonymous_submission: not (submission.customer_id or submission.email),
-        Flag.possible_prompt_injection: bool(injection_hits),
+        Flag.tool_failure: toolbox is not None and bool(toolbox.failures),
+        Flag.possible_prompt_injection: bool(injection_hits or (toolbox and toolbox.denials)),
     }
     flags = [flag for flag in Flag if raised.get(flag)]
     _trace_flags(trace, flags)

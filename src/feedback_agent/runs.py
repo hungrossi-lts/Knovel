@@ -33,6 +33,11 @@ def _run_dir(runs_dir: Path, report_id: str) -> Path:
     return directory
 
 
+def run_exists(runs_dir: Path, report_id: str) -> bool:
+    """Whether a run folder is already taken, so a caller can refuse before spending model calls."""
+    return _run_dir(runs_dir, report_id).exists()
+
+
 def _write_report(directory: Path, report: FeedbackReport) -> None:
     (directory / REPORT_JSON).write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
     (directory / REPORT_MD).write_text(render_markdown(report), encoding="utf-8")
@@ -79,14 +84,36 @@ def list_reports(runs_dir: Path) -> list[FeedbackReport]:
     return sorted(reports, key=lambda report: (report.submission.received_at, report.submission.id))
 
 
+# Text the model or a person wrote is shown as literal text: no markup, links, images or HTML.
+_MARKDOWN_ESCAPES = str.maketrans(
+    {
+        "\\": "\\\\",
+        "`": "\\`",
+        "*": "\\*",
+        "_": "\\_",
+        "[": "\\[",
+        "]": "\\]",
+        "<": "&lt;",
+        ">": "&gt;",
+        "&": "&amp;",
+    }
+)
+
+
 def _inline(text: str) -> str:
-    """Model-written text on one line, unable to start a heading or carry HTML."""
-    line = " ".join(text.split()).replace("<", "&lt;")
+    """Free text on one line, rendered literally. Bare URLs are broken so they do not autolink."""
+    line = " ".join(text.split()).translate(_MARKDOWN_ESCAPES)
+    line = line.replace("://", ":\\/\\/").replace("www.", "www\\.")
     return "\\" + line if line.startswith("#") else line
 
 
+def _code(value: object) -> str:
+    """A value for a code span, where backslash escapes do not apply: it must not hold a backtick."""
+    return "`" + " ".join(str(value).split()).replace("`", "'") + "`"
+
+
 def _ids(source_ids: list[str]) -> str:
-    return ", ".join(f"`{_inline(source_id)}`" for source_id in source_ids)
+    return ", ".join(_code(source_id) for source_id in source_ids)
 
 
 def _fenced(text: str) -> list[str]:
@@ -104,17 +131,19 @@ def _classification_lines(report: FeedbackReport) -> list[str]:
     found = report.classification
     if found is None:
         return []
-    category = f"- Category: `{report.category or found.category}`"
+    category = f"- Category: {_code(report.category or found.category)}"
     if found.secondary_category:
-        category += f" (second candidate: `{found.secondary_category}`)"
-    urgency = f"- Urgency: `{report.urgency or found.urgency}`"
+        category += f" (second candidate: {_code(found.secondary_category)})"
+    urgency = f"- Urgency: {_code(report.urgency or found.urgency)}"
     if report.urgency_change_reason:
-        urgency += f" (classifier said `{found.urgency}`; raised: {_inline(report.urgency_change_reason)})"
+        urgency += (
+            f" (classifier said {_code(found.urgency)}; raised: {_inline(report.urgency_change_reason)})"
+        )
     return [
         category,
         urgency,
-        f"- Sentiment: `{found.sentiment}`",
-        f"- Classifier confidence: `{found.confidence}`",
+        f"- Sentiment: {_code(found.sentiment)}",
+        f"- Classifier confidence: {_code(found.confidence)}",
         f"- Rationale: {_inline(found.rationale)}",
     ]
 
@@ -143,20 +172,20 @@ def _review_lines(report: FeedbackReport) -> list[str]:
 
 def render_markdown(report: FeedbackReport) -> str:
     submission = report.submission
-    who = ", ".join(f"`{value}`" for value in (submission.customer_id, submission.email) if value)
+    who = ", ".join(_code(value) for value in (submission.customer_id, submission.email) if value)
     header = [
         f"# Feedback report {submission.id}",
         "",
-        f"- Status: `{report.status}`",
-        f"- Received: {submission.received_at.isoformat()} via `{submission.channel}`",
+        f"- Status: {_code(report.status)}",
+        f"- Received: {submission.received_at.isoformat()} via {_code(submission.channel)}",
         f"- Customer identifier: {who or 'none supplied'}",
     ]
     if report.error:
         header.append(f"- Error: {_inline(report.error)}")
     reasons = [f"- {_inline(reason)}" for reason in report.confidence_reasons]
     confidence = [f"**{report.confidence}**", *([""] if reasons else []), *reasons]
-    facts = [f"- {_inline(fact.fact)} (`{_inline(fact.source_id)}`)" for fact in report.customer_context]
-    references = [f"- `{_inline(ref.source_id)}`: {_inline(ref.used_for)}" for ref in report.references]
+    facts = [f"- {_inline(fact.fact)} ({_code(fact.source_id)})" for fact in report.customer_context]
+    references = [f"- {_code(ref.source_id)}: {_inline(ref.used_for)}" for ref in report.references]
     sections = [
         _section("Feedback", _fenced(submission.text)),
         _section("Classification", _classification_lines(report)),
@@ -165,7 +194,7 @@ def render_markdown(report: FeedbackReport) -> str:
         _section("References", references),
         _section("Suggested actions", _action_lines(report)),
         _section("Confidence", confidence),
-        _section("Flags", [f"- `{flag}`" for flag in report.flags]),
+        _section("Flags", [f"- {_code(flag)}" for flag in report.flags]),
         _section("Open questions", [f"- {_inline(question)}" for question in report.open_questions]),
         _section("Review history", _review_lines(report)),
     ]

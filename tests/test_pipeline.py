@@ -1,11 +1,11 @@
 from pathlib import Path
 
 import pytest
-from feedback_agent.pipeline import run_pipeline
 
 from feedback_agent.config import Settings
 from feedback_agent.llm import StageError
 from feedback_agent.models import Confidence, Flag, ReportStatus, Urgency
+from feedback_agent.pipeline import run_pipeline
 from feedback_agent.tools import DataStore
 from feedback_agent.trace import Trace
 from tests.fakes import FakeLLM, text_msg, tool_use_msg
@@ -150,3 +150,24 @@ def test_any_stage_failure_yields_a_degraded_report(
 def test_degraded_report_keeps_the_flags_known_so_far():
     report, _ = pipeline([AMBIGUOUS], [StageError("gather", "RateLimitError")], submission=INJECTION)
     assert report.flags == [Flag.ambiguous_classification, Flag.possible_prompt_injection]
+
+
+def test_a_refused_lookup_is_still_flagged_when_a_later_stage_fails():
+    snooping = tool_use_msg(("get_customer_history", {"customer_id": "CUST-1003"}))
+    in_gather, _ = pipeline([BILLING_HIGH], [snooping, StageError("gather", "APIConnectionError")])
+    assert in_gather.status is ReportStatus.needs_manual_triage
+    assert in_gather.flags == [Flag.possible_prompt_injection]
+    in_report, _ = pipeline(
+        [BILLING_HIGH, StageError("report", "stopped: refusal")], [snooping, ALL_THREE, text_msg("done")]
+    )
+    assert in_report.flags == [Flag.possible_prompt_injection]
+
+
+def test_tool_failures_and_an_unknown_customer_survive_a_later_stage_failure():
+    report, _ = pipeline(
+        [BILLING_HIGH, StageError("report", "injected fault")],
+        [UNKNOWN_LOOKUP, text_msg("none")],
+        submission=UNKNOWN_EMAIL,
+        fail_tools=frozenset({"search_policies"}),
+    )
+    assert report.flags == [Flag.customer_not_found, Flag.tool_failure]
