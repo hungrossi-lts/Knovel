@@ -496,6 +496,11 @@ The full eval was then run a second time, with `--compare` against the first
 run, and committed beside it (`samples/eval-full-run2`). No prompt or label was
 changed in response to either run.
 
+Both diagrams were then revised on the candidate's request: the second gained a
+row for the run record (AI calls, lookups, checks and flags, run summary) and
+carries the live scores; the first gained a bottom row with a run-record box and
+an evaluation box.
+
 ## Amendment: stricter coverage check (chosen by the candidate, 2027-01-01)
 
 The original coverage check counted lookup attempts. The second review pointed

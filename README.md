@@ -13,11 +13,14 @@ Technical assessment submission by Hugo, 1 January 2027.
 
 ## The flow in plain terms
 
-![How one piece of customer feedback is handled: six numbered steps across four rows (people, fixed rules in code, the AI model, company records), ending with a support officer's decision](docs/feedback-flow.svg)
+![How one piece of customer feedback is handled: six numbered steps across four rows (people, fixed rules in code, the AI model, company records), ending with a support officer's decision, with a fifth row showing the run record every step is written to and the evaluation that scores it](docs/feedback-flow.svg)
 
 Read it left to right. The row a step sits in says who does it: a person, fixed
 rules written in code, or the AI model. The AI works only inside steps 2 to 4;
-it never decides what happens next and never has the last word.
+it never decides what happens next and never has the last word. The bottom row
+is what makes the rest checkable: every step is written to a run record, and a
+set of test cases with known answers is scored against it. The second picture
+below opens that row up.
 
 | Step | What happens | Who does it | What protects the customer |
 |---|---|---|---|
@@ -31,20 +34,21 @@ it never decides what happens next and never has the last word.
 
 ## How we know it works
 
-![How every run is recorded and how quality is measured: test cases with known answers go through the real system, each run writes a step-by-step record, the result is scored, compared with the previous run and handed to the team](docs/quality-loop.svg)
+![How every run is recorded and how quality is measured: test cases with known answers go through the real system, which writes a run record of AI calls, lookups, checks and flags and a run summary; the result is scored, saved, compared with the previous run and handed to the team. The live scores are shown on the picture](docs/quality-loop.svg)
 
 Two things make this system checkable instead of merely plausible. Both are
 built, committed and were run against the live model.
 
-**1. Every run leaves a record.** Each run, whether a test or real feedback,
-writes down every step it took. Nothing about a report has to be taken on trust.
+**1. Every run leaves a record.** This is the orange row at the bottom of the
+picture. Each run, whether a test or real feedback, writes down every step it
+took, in this order. Nothing about a report has to be taken on trust.
 
-| What is written down | What it lets you answer |
-|---|---|
-| Each question put to the AI, with the tokens it used and the time it took | What did this report cost, and where did the time go? |
-| Each lookup: what was asked for and what came back | Which records was this report built on? |
-| Each check, what it removed, and every warning flag raised | Why is the confidence low on this one? |
-| A closing one-line summary: outcome, flags, AI calls, lookups, errors, tokens, seconds | How are we doing across many runs? This is the line a dashboard would read |
+| Box in the picture | What is written down | What it lets you answer |
+|---|---|---|
+| AI calls | Each question put to the AI, with the tokens it used and the time it took. Usually four per report | What did this report cost, and where did the time go? |
+| Lookups | What was asked for and what came back. Two to seven per report | Which records was this report built on? |
+| Checks and flags | What each check removed, the AI's own confidence next to the final one, and every warning flag raised | Why is the confidence low on this one? |
+| Run summary | One closing line: outcome, flags, AI calls, lookups, errors, tokens, seconds. The five sample runs averaged about 17,000 tokens and 28 seconds | How are we doing across many runs? This is the line a dashboard would read |
 
 The list of things that may be recorded is fixed in one place, and a test fails
 if the code writes anything that is not on it. A real record is here:
@@ -61,7 +65,8 @@ if the code writes anything that is not on it. A real record is here:
 | E. Compare with last run | The new results are set beside the previous run, case by case | The command ends with an error if a case that used to pass no longer does |
 | F. The team decides | One scorecard, plus the list of cases that changed | Any miss can be opened and read step by step in its run record |
 
-The scorecard from the two live runs so far (details in [Eval](#eval)):
+The numbers on the picture are real: they come from the two runs against the
+live model on 1 January 2027. The full scorecard (details in [Eval](#eval)):
 
 | Measure | First run | Second run |
 |---|---|---|
