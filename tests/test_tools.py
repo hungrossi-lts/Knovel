@@ -76,7 +76,7 @@ def test_policy_search_category_alone_is_enough_to_match():
 
 def test_toolbox_records_evidence_and_trace():
     evidence, trace = EvidenceLog(), Trace("t", echo=False)
-    box = ToolBox(store, evidence, trace)
+    box = ToolBox(store, evidence, trace, customer_id="CUST-1001")
     outcome = box.run("lookup_customer", {"customer_id": "CUST-1001", "email": None})
     assert not outcome.is_error and evidence.has("CUST-1001")
     assert box.customer_found is True and box.evidence is evidence
@@ -86,14 +86,14 @@ def test_toolbox_records_evidence_and_trace():
 
 def test_toolbox_records_history_and_policy_ids():
     evidence = EvidenceLog()
-    box = ToolBox(store, evidence, Trace("t", echo=False))
+    box = ToolBox(store, evidence, Trace("t", echo=False), customer_id="CUST-1001")
     box.run("get_customer_history", {"customer_id": "CUST-1001"})
     box.run("search_policies", {"query": "refund duplicate charge", "category": None})
     assert {"INV-3001", "INV-3002", "TKT-2001", "POL-REFUND-01"} <= evidence.ids()
 
 
 def test_toolbox_not_found_is_a_normal_result():
-    box = ToolBox(store, EvidenceLog(), Trace("t", echo=False))
+    box = ToolBox(store, EvidenceLog(), Trace("t", echo=False), email="nobody@nowhere.example")
     outcome = box.run("lookup_customer", {"customer_id": None, "email": "nobody@nowhere.example"})
     assert not outcome.is_error and box.customer_found is False and box.failures == []
 
@@ -138,3 +138,45 @@ def test_tool_definitions_are_strict():
         schema = tool["input_schema"]
         assert tool["strict"] is True and schema["additionalProperties"] is False
         assert set(schema["required"]) == set(schema["properties"])
+
+
+def test_lookup_requires_both_identifiers_to_name_the_same_record():
+    assert lookup_customer(store, "CUST-1001", "ops@meridian-logistics.example")["found"] is True
+    mismatch = lookup_customer(store, "CUST-1001", "hello@foxglove-studio.example")
+    assert mismatch["found"] is False and "do not match" in mismatch["reason"]
+    assert lookup_customer(store, "CUST-1001", "nobody@nowhere.example")["found"] is False
+
+
+def test_toolbox_only_looks_up_the_customer_who_submitted():
+    evidence, trace = EvidenceLog(), Trace("t", echo=False)
+    box = ToolBox(store, evidence, trace, customer_id="CUST-1005")
+    outcome = box.run("lookup_customer", {"customer_id": "CUST-1001", "email": None})
+    assert outcome.is_error and "submitted this feedback" in outcome.content
+    assert not evidence.has("CUST-1001") and box.customer_found is None
+    assert box.denials == ["lookup_customer"] and box.failures == []
+    assert trace.events[-1]["ok"] is False and trace.events[-1]["denied"] is True
+
+
+def test_toolbox_denies_history_for_another_customer():
+    evidence = EvidenceLog()
+    box = ToolBox(store, evidence, Trace("t", echo=False), customer_id="CUST-1005")
+    assert box.run("get_customer_history", {"customer_id": "CUST-1001"}).is_error
+    assert not evidence.has("INV-3001") and box.denials == ["get_customer_history"]
+    assert not box.run("get_customer_history", {"customer_id": " cust-1005 "}).is_error
+
+
+def test_history_is_allowed_once_the_submitter_is_resolved_by_email():
+    box = ToolBox(store, EvidenceLog(), Trace("t", echo=False), email="ops@meridian-logistics.example")
+    assert box.run("get_customer_history", {"customer_id": "CUST-1001"}).is_error
+    box.run("lookup_customer", {"customer_id": None, "email": "OPS@meridian-logistics.example"})
+    assert not box.run("get_customer_history", {"customer_id": "CUST-1001"}).is_error
+
+
+def test_anonymous_submission_cannot_look_anyone_up():
+    box = ToolBox(store, EvidenceLog(), Trace("t", echo=False))
+    assert box.run("lookup_customer", {"customer_id": "CUST-1001", "email": None}).is_error
+    assert box.run(
+        "lookup_customer", {"customer_id": None, "email": "ops@meridian-logistics.example"}
+    ).is_error
+    empty = box.run("lookup_customer", {"customer_id": None, "email": None})
+    assert not empty.is_error and box.customer_found is False

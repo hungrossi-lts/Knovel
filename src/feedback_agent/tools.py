@@ -17,10 +17,19 @@ from feedback_agent.trace import Trace
 MAX_POLICY_RESULTS = 3
 CATEGORY_MATCH_BONUS = 2
 _HISTORY_KEYS = ("tickets", "invoices")
+IDENTIFIER_MISMATCH = "customer_id and email do not match the same record"
+OUT_OF_SCOPE = (
+    "Denied: customer tools are limited to the customer who submitted this feedback, "
+    "identified by the submission's own customer_id or email."
+)
 
 
 class DataSourceError(Exception):
     """A data source could not be read."""
+
+
+class ScopeError(Exception):
+    """The model asked about a customer other than the one who submitted the feedback."""
 
 
 class DataStore:
@@ -37,30 +46,44 @@ class DataStore:
             raise DataSourceError(f"cannot read data source {path.name}: {err}") from err
 
 
-def _find_customer(store: DataStore, customer_id: str | None, email: str | None) -> dict[str, Any] | None:
-    wanted_id = customer_id.strip().upper() if customer_id else None
-    wanted_email = email.strip().lower() if email else None
-    for customer in store.customers:
-        if wanted_id and customer["source_id"].upper() == wanted_id:
-            return customer
-        if wanted_email and customer["email"].lower() == wanted_email:
-            return customer
-    return None
+def _norm_id(value: str | None) -> str | None:
+    return value.strip().upper() if value and value.strip() else None
+
+
+def _norm_email(value: str | None) -> str | None:
+    return value.strip().lower() if value and value.strip() else None
+
+
+def _matches(customer: dict[str, Any], wanted_id: str | None, wanted_email: str | None) -> bool:
+    id_ok = wanted_id is None or customer["source_id"].upper() == wanted_id
+    email_ok = wanted_email is None or customer["email"].lower() == wanted_email
+    return id_ok and email_ok
 
 
 def lookup_customer(store: DataStore, customer_id: str | None, email: str | None) -> dict[str, Any]:
-    customer = _find_customer(store, customer_id, email)
-    if customer is None:
+    """Find one customer. When both identifiers are given they must name the same record."""
+    wanted_id, wanted_email = _norm_id(customer_id), _norm_email(email)
+    if wanted_id is None and wanted_email is None:
         return {"found": False}
-    profile = {key: value for key, value in customer.items() if key not in _HISTORY_KEYS}
-    return {"found": True, "customer": profile}
+    for customer in store.customers:
+        if _matches(customer, wanted_id, wanted_email):
+            profile = {key: value for key, value in customer.items() if key not in _HISTORY_KEYS}
+            return {"found": True, "customer": profile}
+    if wanted_id and wanted_email:
+        partial = any(
+            _matches(c, wanted_id, None) or _matches(c, None, wanted_email) for c in store.customers
+        )
+        if partial:
+            return {"found": False, "reason": IDENTIFIER_MISMATCH}
+    return {"found": False}
 
 
 def get_customer_history(store: DataStore, customer_id: str) -> dict[str, Any]:
-    customer = _find_customer(store, customer_id, None)
-    if customer is None:
-        return {"found": False}
-    return {"found": True, "tickets": customer["tickets"], "invoices": customer["invoices"]}
+    wanted_id = _norm_id(customer_id)
+    for customer in store.customers:
+        if wanted_id and _matches(customer, wanted_id, None):
+            return {"found": True, "tickets": customer["tickets"], "invoices": customer["invoices"]}
+    return {"found": False}
 
 
 def get_workflow_guideline(store: DataStore, category: str) -> dict[str, Any]:
@@ -199,7 +222,11 @@ def _describe(err: Exception) -> str:
 
 
 class ToolBox:
-    """Runs tool calls for the model, recording every attempt, result and failure."""
+    """Runs tool calls for the model, recording every attempt, result and failure.
+
+    The model reads untrusted feedback text, so it does not get to choose whose record it reads:
+    customer tools only answer for the identifiers carried by the submission itself.
+    """
 
     def __init__(
         self,
@@ -207,19 +234,30 @@ class ToolBox:
         evidence: EvidenceLog,
         trace: Trace,
         fail_tools: frozenset[str] = frozenset(),
+        *,
+        customer_id: str | None = None,
+        email: str | None = None,
     ) -> None:
         self.store = store
         self.evidence = evidence
         self.trace = trace
         self.fail_tools = fail_tools
         self.failures: list[str] = []
+        self.denials: list[str] = []
         self.customer_found: bool | None = None
+        self._allowed_id = _norm_id(customer_id)
+        self._allowed_email = _norm_email(email)
+        self._resolved_id: str | None = None
 
     def run(self, name: str, tool_input: dict[str, Any]) -> ToolOutcome:
         self.evidence.record_attempt(name)
         started = time.monotonic()
         try:
             result = self._call(name, tool_input)
+        except ScopeError as err:
+            self.denials.append(name)
+            self._trace(name, tool_input, started, ok=False, denied=True, error=str(err))
+            return ToolOutcome(content=str(err), is_error=True)
         except Exception as err:  # a failed tool goes back to the model; it must never end the run
             message = _describe(err)
             self.failures.append(name)
@@ -228,6 +266,8 @@ class ToolBox:
         self.evidence.add(name, _records_from(name, result))
         if name == "lookup_customer":
             self.customer_found = bool(result.get("found"))
+            if self.customer_found:
+                self._resolved_id = result["customer"]["source_id"].upper()
         self._trace(name, tool_input, started, ok=True, output=result)
         return ToolOutcome(content=json.dumps(result, ensure_ascii=False), is_error=False)
 
@@ -237,8 +277,19 @@ class ToolBox:
         if name not in _HANDLERS:
             raise ValueError(f"unknown tool {name!r}")
         args_model, handler = _HANDLERS[name]
-        args = args_model.model_validate(tool_input)
-        return handler(self.store, **args.model_dump())
+        args = args_model.model_validate(tool_input).model_dump()
+        self._check_scope(name, args)
+        return handler(self.store, **args)
+
+    def _check_scope(self, name: str, args: dict[str, Any]) -> None:
+        if name == "lookup_customer":
+            asked_id, asked_email = _norm_id(args["customer_id"]), _norm_email(args["email"])
+            if asked_id not in (None, self._allowed_id) or asked_email not in (None, self._allowed_email):
+                raise ScopeError(OUT_OF_SCOPE)
+        if name == "get_customer_history":
+            permitted = {self._allowed_id, self._resolved_id} - {None}
+            if _norm_id(args["customer_id"]) not in permitted:
+                raise ScopeError(OUT_OF_SCOPE)
 
     def _trace(self, name: str, tool_input: dict[str, Any], started: float, **outcome: Any) -> None:
         duration_ms = round((time.monotonic() - started) * 1000)
