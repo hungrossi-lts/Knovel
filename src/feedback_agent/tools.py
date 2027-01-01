@@ -15,6 +15,12 @@ from feedback_agent.models import Category
 from feedback_agent.trace import Trace
 
 MAX_POLICY_RESULTS = 3
+# The three sources the brief names, and the tool that consults each.
+SOURCE_TOOLS = {
+    "customer": "lookup_customer",
+    "guideline": "get_workflow_guideline",
+    "policy": "search_policies",
+}
 CATEGORY_MATCH_BONUS = 2
 _HISTORY_KEYS = ("tickets", "invoices")
 IDENTIFIER_MISMATCH = "customer_id and email do not match the same record"
@@ -224,8 +230,9 @@ def _describe(err: Exception) -> str:
 class ToolBox:
     """Runs tool calls for the model, recording every attempt, result and failure.
 
-    The model reads untrusted feedback text, so it does not get to choose whose record it reads:
-    customer tools only answer for the identifiers carried by the submission itself.
+    The model reads untrusted feedback text, so it does not get to choose whose record it reads.
+    The submitter is resolved once, here, from every identifier the submission carries; customer
+    tools answer for that record and no other, whatever arguments the model sends.
     """
 
     def __init__(
@@ -247,7 +254,9 @@ class ToolBox:
         self.customer_found: bool | None = None
         self._allowed_id = _norm_id(customer_id)
         self._allowed_email = _norm_email(email)
-        self._resolved_id: str | None = None
+        self._subject = lookup_customer(store, customer_id, email)
+        found = self._subject.get("found")
+        self._subject_id: str | None = self._subject["customer"]["source_id"].upper() if found else None
 
     def run(self, name: str, tool_input: dict[str, Any]) -> ToolOutcome:
         self.evidence.record_attempt(name)
@@ -266,8 +275,6 @@ class ToolBox:
         self.evidence.add(name, _records_from(name, result))
         if name == "lookup_customer":
             self.customer_found = bool(result.get("found"))
-            if self.customer_found:
-                self._resolved_id = result["customer"]["source_id"].upper()
         self._trace(name, tool_input, started, ok=True, output=result)
         return ToolOutcome(content=json.dumps(result, ensure_ascii=False), is_error=False)
 
@@ -279,6 +286,8 @@ class ToolBox:
         args_model, handler = _HANDLERS[name]
         args = args_model.model_validate(tool_input).model_dump()
         self._check_scope(name, args)
+        if name == "lookup_customer":
+            return self._subject
         return handler(self.store, **args)
 
     def _check_scope(self, name: str, args: dict[str, Any]) -> None:
@@ -287,8 +296,7 @@ class ToolBox:
             if asked_id not in (None, self._allowed_id) or asked_email not in (None, self._allowed_email):
                 raise ScopeError(OUT_OF_SCOPE)
         if name == "get_customer_history":
-            permitted = {self._allowed_id, self._resolved_id} - {None}
-            if _norm_id(args["customer_id"]) not in permitted:
+            if self._subject_id is None or _norm_id(args["customer_id"]) != self._subject_id:
                 raise ScopeError(OUT_OF_SCOPE)
 
     def _trace(self, name: str, tool_input: dict[str, Any], started: float, **outcome: Any) -> None:

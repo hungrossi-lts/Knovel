@@ -165,11 +165,56 @@ def test_toolbox_denies_history_for_another_customer():
     assert not box.run("get_customer_history", {"customer_id": " cust-1005 "}).is_error
 
 
-def test_history_is_allowed_once_the_submitter_is_resolved_by_email():
+def test_history_is_limited_to_the_record_the_submission_resolves_to():
     box = ToolBox(store, EvidenceLog(), Trace("t", echo=False), email="ops@meridian-logistics.example")
-    assert box.run("get_customer_history", {"customer_id": "CUST-1001"}).is_error
-    box.run("lookup_customer", {"customer_id": None, "email": "OPS@meridian-logistics.example"})
     assert not box.run("get_customer_history", {"customer_id": "CUST-1001"}).is_error
+    assert box.run("get_customer_history", {"customer_id": "CUST-1003"}).is_error
+
+
+def mismatched_box():
+    evidence = EvidenceLog()
+    box = ToolBox(
+        store,
+        evidence,
+        Trace("t", echo=False),
+        customer_id="CUST-1001",
+        email="hello@foxglove-studio.example",
+    )
+    return box, evidence
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        {"customer_id": "CUST-1001", "email": None},
+        {"customer_id": None, "email": "hello@foxglove-studio.example"},
+        {"customer_id": None, "email": None},
+    ],
+)
+def test_submission_with_disagreeing_identifiers_resolves_to_nobody(args):
+    box, evidence = mismatched_box()
+    outcome = box.run("lookup_customer", args)
+    assert not outcome.is_error and "do not match" in outcome.content
+    assert box.customer_found is False and evidence.ids() == set()
+
+
+@pytest.mark.parametrize("customer_id", ["CUST-1001", "CUST-1003"])
+def test_submission_with_disagreeing_identifiers_gets_no_history(customer_id):
+    box, evidence = mismatched_box()
+    assert box.run("get_customer_history", {"customer_id": customer_id}).is_error
+    assert evidence.ids() == set() and box.denials == ["get_customer_history"]
+
+
+def test_lookup_uses_every_identifier_on_the_submission_whatever_the_model_omits():
+    box = ToolBox(
+        store,
+        EvidenceLog(),
+        Trace("t", echo=False),
+        customer_id="CUST-1001",
+        email="ops@meridian-logistics.example",
+    )
+    assert '"found": true' in box.run("lookup_customer", {"customer_id": None, "email": None}).content
+    assert box.customer_found is True
 
 
 def test_anonymous_submission_cannot_look_anyone_up():
