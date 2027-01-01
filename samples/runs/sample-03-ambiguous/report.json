@@ -5,9 +5,11 @@
     "customer_id": "CUST-1003",
     "email": null,
     "channel": "chat",
-    "received_at": "2026-12-31T10:05:00Z"
+    "received_at": "2026-12-31T10:05:00Z",
+    "follow_up_of": null,
+    "clarifications": []
   },
-  "status": "pending_review",
+  "status": "superseded",
   "classification": {
     "category": "churn_risk",
     "secondary_category": "bug_report",
@@ -162,5 +164,6 @@
     "I'm sorry things keep going wrong. Could you tell me what has been going wrong most recently, and whether you are thinking about cancelling or would like us to fix these problems first?"
   ],
   "error": null,
-  "reviews": []
+  "reviews": [],
+  "superseded_by": "sample-03-ambiguous-r1"
 }

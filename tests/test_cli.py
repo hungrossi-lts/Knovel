@@ -4,6 +4,8 @@ import pytest
 
 from feedback_agent.cli import main
 from feedback_agent.llm import StageError
+from feedback_agent.models import ReportStatus
+from feedback_agent.runs import load_report
 from tests.fakes import FakeLLM, text_msg
 from tests.samples import ALL_THREE, BILLING_HIGH, GOOD_DRAFT
 
@@ -165,3 +167,95 @@ def test_eval_command_accepts_an_output_folder_and_a_results_file_to_compare(tmp
 
     args = _build_parser().parse_args(["eval", "--out", str(tmp_path), "--compare", "earlier.jsonl"])
     assert args.out == tmp_path and str(args.compare) == "earlier.jsonl"
+
+
+def reply_argv(runs, *extra):
+    base = ["review", "reply", "sample-01", "--answer", "The second payment.", "--reviewer", "dana"]
+    return [*base, *extra, "--runs-dir", str(runs), "--quiet"]
+
+
+def test_a_customer_reply_is_triaged_again_and_replaces_the_first_report(tmp_path, sample_file, capsys):
+    runs = tmp_path / "runs"
+    main(
+        ["run", "--file", str(sample_file), "--runs-dir", str(runs), "--quiet"],
+        llm_factory=fake_factory(*HAPPY),
+    )
+    capsys.readouterr()
+    code = main(reply_argv(runs, "--question", "Which payment?"), llm_factory=fake_factory(*HAPPY))
+    out = capsys.readouterr()
+    assert code == 0 and "## Conversation with the customer" in out.out and "Which payment?" in out.out
+    first, second = load_report(runs, "sample-01"), load_report(runs, "sample-01-r1")
+    assert first.status is ReportStatus.superseded and first.superseded_by == "sample-01-r1"
+    assert second.status is ReportStatus.pending_review and second.submission.follow_up_of == "sample-01"
+    assert second.submission.clarifications[0].answer == "The second payment."
+    assert (runs / "sample-01-r1" / "trace.jsonl").is_file()
+    assert "superseded by sample-01-r1" in out.err
+
+
+def test_a_reply_with_no_question_on_record_is_refused_before_any_model_call(tmp_path, sample_file, capsys):
+    runs = tmp_path / "runs"
+    main(
+        ["run", "--file", str(sample_file), "--runs-dir", str(runs), "--quiet"],
+        llm_factory=fake_factory(*HAPPY),
+    )
+    capsys.readouterr()
+
+    def no_model(settings, trace, fail_stages):
+        raise AssertionError("the model must not be called")
+
+    assert main(reply_argv(runs), llm_factory=no_model) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("error: ") and "question" in err and len(err.splitlines()) == 1
+    assert load_report(runs, "sample-01").status is ReportStatus.pending_review
+    assert sorted(path.name for path in runs.iterdir()) == ["sample-01"]
+
+
+def test_a_reply_to_an_unknown_report_is_a_one_line_error(tmp_path, capsys):
+    assert main(reply_argv(tmp_path, "--question", "Which?")) == 2
+    assert capsys.readouterr().err.startswith("error: no report")
+
+
+def test_an_override_can_say_what_the_category_should_have_been(tmp_path, sample_file, capsys):
+    runs = tmp_path / "runs"
+    main(
+        ["run", "--file", str(sample_file), "--runs-dir", str(runs), "--quiet"],
+        llm_factory=fake_factory(*HAPPY),
+    )
+    argv = ["review", "override", "sample-01", "--reviewer", "dana", "--action", "Call them"]
+    assert main([*argv, "--category", "churn_risk", "--urgency", "critical", "--runs-dir", str(runs)]) == 0
+    last = load_report(runs, "sample-01").reviews[-1]
+    assert (last.correct_category, last.correct_urgency) == ("churn_risk", "critical")
+
+
+def test_an_approval_takes_no_correction_flags(tmp_path):
+    with pytest.raises(SystemExit):
+        main(["review", "approve", "sample-01", "--reviewer", "dana", "--category", "praise"])
+
+
+def test_corrections_are_exported_as_test_cases(tmp_path, sample_file, capsys):
+    runs, out_file = tmp_path / "runs", tmp_path / "cases.jsonl"
+    main(
+        ["run", "--file", str(sample_file), "--runs-dir", str(runs), "--quiet"],
+        llm_factory=fake_factory(*HAPPY),
+    )
+    main(
+        [
+            "review",
+            "reject",
+            "sample-01",
+            "--reviewer",
+            "dana",
+            "--note",
+            "Leaving",
+            "--category",
+            "churn_risk",
+            "--runs-dir",
+            str(runs),
+        ]
+    )
+    capsys.readouterr()
+    assert main(["review", "corrections", "--out", str(out_file), "--runs-dir", str(runs)]) == 0
+    assert "1 test case" in capsys.readouterr().out
+    (line,) = out_file.read_text(encoding="utf-8").splitlines()
+    case = json.loads(line)
+    assert case["id"] == "sample-01" and case["expected_category"] == "churn_risk"

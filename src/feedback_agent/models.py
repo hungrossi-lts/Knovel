@@ -69,6 +69,7 @@ class ReportStatus(StrEnum):
     approved = "approved"
     overridden = "overridden"
     rejected = "rejected"
+    superseded = "superseded"  # the customer answered a question; a follow-up report replaces this one
 
 
 # The id becomes a directory name, so it must never be able to express a path.
@@ -79,6 +80,15 @@ EMAIL_PATTERN = r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63
 EMAIL_MAX_CHARS = 254
 
 
+class Clarification(BaseModel):
+    """A question an officer put to the customer after a triage, and what the customer replied."""
+
+    question: str
+    answer: str
+    asked_by: str
+    answered_at: datetime
+
+
 class FeedbackSubmission(BaseModel):
     id: str = Field(pattern=SUBMISSION_ID_PATTERN)
     text: str
@@ -86,6 +96,8 @@ class FeedbackSubmission(BaseModel):
     email: str | None = Field(default=None, pattern=EMAIL_PATTERN, max_length=EMAIL_MAX_CHARS)
     channel: Channel = Channel.web_form
     received_at: datetime
+    follow_up_of: str | None = Field(default=None, pattern=SUBMISSION_ID_PATTERN)
+    clarifications: list[Clarification] = Field(default_factory=list)
 
 
 class Classification(BaseModel):
@@ -139,6 +151,9 @@ class ReviewDecision(BaseModel):
     reviewer: str
     note: str | None = None
     replacement_action: str | None = None
+    # What the officer says the report should have said. Exported later as a labelled test case.
+    correct_category: Category | None = None
+    correct_urgency: Urgency | None = None
     decided_at: datetime
 
 
@@ -161,3 +176,4 @@ class FeedbackReport(BaseModel):
     open_questions: list[str] = Field(default_factory=list)
     error: str | None = None
     reviews: list[ReviewDecision] = Field(default_factory=list)
+    superseded_by: str | None = None

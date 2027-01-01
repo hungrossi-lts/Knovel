@@ -1,8 +1,9 @@
 # Feedback report sample-03-ambiguous
 
-- Status: `pending_review`
+- Status: `superseded`
 - Received: 2026-12-31T10:05:00+00:00 via `chat`
 - Customer identifier: `CUST-1003`
+- Superseded by: `sample-03-ambiguous-r1`
 
 ## Feedback
 

@@ -1,0 +1,182 @@
+{
+  "submission": {
+    "id": "sample-03-ambiguous-r1",
+    "text": "Honestly not sure this is worth the money anymore. Things keep going wrong.",
+    "customer_id": "CUST-1003",
+    "email": null,
+    "channel": "chat",
+    "received_at": "2026-12-31T10:05:00Z",
+    "follow_up_of": "sample-03-ambiguous",
+    "clarifications": [
+      {
+        "question": "I'm sorry things keep going wrong. Could you tell me what has been going wrong most recently, and whether you are thinking about cancelling or would like us to fix these problems first?",
+        "answer": "Mostly the exports. They have been timing out on our big projects since November and nobody has answered that ticket. If that gets fixed this month we will stay, otherwise we will cancel.",
+        "asked_by": "support-officer",
+        "answered_at": "2027-01-01T14:18:43.482066Z"
+      }
+    ]
+  },
+  "status": "pending_review",
+  "classification": {
+    "category": "bug_report",
+    "secondary_category": "churn_risk",
+    "urgency": "high",
+    "sentiment": "negative",
+    "confidence": "low",
+    "rationale": "The customer reports exports \"timing out on our big projects since November\" with an unanswered ticket, and equally sets a cancellation condition: \"If that gets fixed this month we will stay, otherwise we will cancel.\" The recurring fault and the explicit threat to leave make it high urgency, but it is unclear whether the bug or the retention risk should lead handling.",
+    "clarifying_question": "Could you share the ticket number for the export problem and the name or approximate size of a project that times out, and tell us the date by which you need this fixed to stay with us?"
+  },
+  "summary": "Foxglove Studio, a Pro customer, says exports on its large projects have been timing out since November, that nobody has answered its ticket, and that it will cancel unless this is fixed \"this month\". Evidence for bug_report: the complaint matches open ticket TKT-2006, and the customer says it will stay if the fault is fixed. Evidence for churn_risk: the customer states a cancellation condition, and open ticket TKT-2007 shows it asked about exporting all its data and the cancellation notice period on 2026-12-15. Bug_report should lead because the fix is what the customer's decision depends on, with the churn-risk steps handled alongside it.",
+  "category": "bug_report",
+  "urgency": "high",
+  "urgency_change_reason": null,
+  "customer_context": [
+    {
+      "fact": "Foxglove Studio is on the Pro plan (monthly, 8 seats); the account is active and dates from 2024-06-02.",
+      "source_id": "CUST-1003"
+    },
+    {
+      "fact": "A bug report opened 2026-11-27, \"Exports time out on large projects\", is still open and matches this complaint.",
+      "source_id": "TKT-2006"
+    },
+    {
+      "fact": "A churn-risk ticket opened 2026-12-15 is still open; the customer asked how to export all data and what the cancellation notice period is.",
+      "source_id": "TKT-2007"
+    },
+    {
+      "fact": "A ticket opened 2026-10-04 about dashboard widgets failing to load for two days is resolved.",
+      "source_id": "TKT-2003"
+    },
+    {
+      "fact": "A ticket opened 2026-10-21 about notifications being sent twice is resolved.",
+      "source_id": "TKT-2004"
+    },
+    {
+      "fact": "A ticket opened 2026-11-09 about a wrong seat count on an invoice is resolved; the count was corrected.",
+      "source_id": "TKT-2005"
+    },
+    {
+      "fact": "The December 2026 Pro plan invoice for USD 232.00 is paid.",
+      "source_id": "INV-3004"
+    }
+  ],
+  "references": [
+    {
+      "source_id": "SOP-BUG_REPORT",
+      "used_for": "Using the existing ticket instead of opening a duplicate, logging the bug with engineering, and giving the customer the ticket reference and response time."
+    },
+    {
+      "source_id": "SOP-CHURN_RISK",
+      "used_for": "Acknowledging the specific problems before any offer, resolving or escalating open issues first, and the service review trigger of three or more tickets in ninety days."
+    },
+    {
+      "source_id": "POL-SLA-01",
+      "used_for": "The Pro first response time of 2 business days, to check against TKT-2006."
+    },
+    {
+      "source_id": "POL-CHURN-01",
+      "used_for": "When a retention offer is allowed, what a Pro customer may be offered, and the rules on cancellation and data export."
+    },
+    {
+      "source_id": "POL-GOODWILL-01",
+      "used_for": "Conditions and limit for a possible goodwill credit."
+    },
+    {
+      "source_id": "POL-ESCALATION-01",
+      "used_for": "Checking escalation routes: the account manager route covers enterprise and team customers, not Pro, and no data loss, security concern or outage has been reported."
+    }
+  ],
+  "suggested_actions": [
+    {
+      "action": "Check TKT-2006 for any reply and confirm whether the export fault has been logged with engineering. If not, log it with the Pro tier and any reproduction steps, and ask engineering for a status and a realistic fix date.",
+      "rationale": "The ticket already covers this fault, so a duplicate is not needed. The customer's decision depends on a fix, and the evidence shows no engineering status.",
+      "source_ids": [
+        "TKT-2006",
+        "SOP-BUG_REPORT"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Reply to the customer acknowledging the export timeouts and the earlier problems, quoting TKT-2006 and the Pro response time. Apologise for the missed response if the ticket confirms there was none, and do not promise a fix date engineering has not given.",
+      "rationale": "The guidelines call for acknowledging specific problems without opening with an offer. TKT-2006 was opened 34 days before this submission, against a Pro first response time of 2 business days.",
+      "source_ids": [
+        "TKT-2006",
+        "SOP-BUG_REPORT",
+        "SOP-CHURN_RISK",
+        "POL-SLA-01"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "In the same reply, ask for the name or approximate size of a project that times out, and the exact date by which the customer needs the fix.",
+      "rationale": "Project details would help engineering reproduce the fault. The submission is dated 2026-12-31, so \"this month\" read literally ends that day.",
+      "source_ids": [
+        "SOP-BUG_REPORT",
+        "TKT-2006"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Answer the questions in TKT-2007: how to export all data, and the cancellation notice period once it has been looked up. Include that data export remains available for 30 days after cancellation.",
+      "rationale": "The ticket is still open, and policy says cancellation requests are honoured without obstruction. If the full data export is also affected by the timeouts, the customer needs to know.",
+      "source_ids": [
+        "TKT-2007",
+        "POL-CHURN-01"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Flag the account for a service review.",
+      "rationale": "Five tickets were opened between 2026-10-04 and 2026-12-15, all within ninety days of this submission; the trigger is three or more.",
+      "source_ids": [
+        "SOP-CHURN_RISK",
+        "TKT-2003",
+        "TKT-2004",
+        "TKT-2005",
+        "TKT-2006",
+        "TKT-2007"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Hold the retention offer of one month at 50 percent until the open issues have been acknowledged and addressed, then consider it if the customer still intends to leave.",
+      "rationale": "Policy allows this offer for Pro customers only after that point.",
+      "source_ids": [
+        "POL-CHURN-01",
+        "SOP-CHURN_RISK"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Consider a goodwill credit of up to one month's plan fee, after confirming that the company was at fault, that the customer was materially inconvenienced, and that no credit was given in the last six months.",
+      "rationale": "A prolonged export fault and an unanswered ticket could meet the policy conditions, but the evidence does not yet confirm them.",
+      "source_ids": [
+        "POL-GOODWILL-01",
+        "TKT-2006",
+        "INV-3004"
+      ],
+      "agent_judgement": false
+    }
+  ],
+  "confidence": "low",
+  "confidence_reasons": [
+    "The model rated its own confidence medium: The customer, a matching open ticket, and the relevant guidelines and policies were all found, but the lead category is a close call and the ticket's reply history, engineering status and exact deadline are unconfirmed.",
+    "The classifier could not settle on one category."
+  ],
+  "flags": [
+    "ambiguous_classification"
+  ],
+  "open_questions": [
+    "Which category should lead? A realistic fix date the customer accepts would support bug_report; no near-term fix, or confirmation that the customer is leaving anyway, would support churn_risk.",
+    "Has anyone replied on TKT-2006 or TKT-2007? The evidence does not show replies, so \"nobody has answered\" is the customer's account.",
+    "What are the cause, engineering status and expected fix date of the export fault?",
+    "What exact date does the customer mean by \"this month\"? The date of their reply is not shown.",
+    "Which projects time out, how large are they, and is there a workaround?",
+    "What is the cancellation notice period? It is not in the evidence.",
+    "Has the customer received a goodwill credit in the last six months? None appears in the evidence, but those records may not track credits.",
+    "Could you share the ticket number for the export problem and the name or approximate size of a project that times out, and tell us the date by which you need this fixed to stay with us?"
+  ],
+  "error": null,
+  "reviews": [],
+  "superseded_by": null
+}

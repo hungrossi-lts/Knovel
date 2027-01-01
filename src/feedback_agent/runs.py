@@ -172,10 +172,28 @@ def _review_lines(report: FeedbackReport) -> list[str]:
         line = f"- {review.decided_at.isoformat()}: **{review.decision}** by {_inline(review.reviewer)}"
         if review.replacement_action:
             line += f". Replacement action: {_inline(review.replacement_action)}"
+        if review.correct_category:
+            line += f". Correct category: {_code(review.correct_category)}"
+        if review.correct_urgency:
+            line += f". Correct urgency: {_code(review.correct_urgency)}"
         if review.note:
             line += f". Note: {_inline(review.note)}"
         lines.append(line)
     return lines
+
+
+def _conversation_lines(report: FeedbackReport) -> list[str]:
+    lines: list[str] = []
+    for asked in report.submission.clarifications:
+        lines += [
+            f"**Asked by {_inline(asked.asked_by)}:** {_inline(asked.question)}",
+            "",
+            f"Customer's reply, recorded {asked.answered_at.isoformat()}:",
+            "",
+            *_fenced(asked.answer),
+            "",
+        ]
+    return lines[:-1]
 
 
 def render_markdown(report: FeedbackReport) -> str:
@@ -188,6 +206,10 @@ def render_markdown(report: FeedbackReport) -> str:
         f"- Received: {submission.received_at.isoformat()} via {_code(submission.channel)}",
         f"- Customer identifier: {who or 'none supplied'}",
     ]
+    if submission.follow_up_of:
+        header.append(f"- Follow-up of: {_code(submission.follow_up_of)}")
+    if report.superseded_by:
+        header.append(f"- Superseded by: {_code(report.superseded_by)}")
     if report.error:
         header.append(f"- Error: {_inline(report.error)}")
     reasons = [f"- {_inline(reason)}" for reason in report.confidence_reasons]
@@ -196,6 +218,11 @@ def render_markdown(report: FeedbackReport) -> str:
     references = [f"- {_code(ref.source_id)}: {_inline(ref.used_for)}" for ref in report.references]
     sections = [
         _section("Feedback", _fenced(submission.text)),
+        *(
+            [_section("Conversation with the customer", _conversation_lines(report))]
+            if submission.clarifications
+            else []
+        ),
         _section("Classification", _classification_lines(report)),
         _section("Summary", [_inline(report.summary)] if report.summary.strip() else []),
         _section("Customer context", facts),

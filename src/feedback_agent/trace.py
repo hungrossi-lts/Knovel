@@ -17,7 +17,15 @@ COMMON_KEYS = frozenset({"run_id", "seq", "at", "kind"})
 VOCABULARY: dict[str, frozenset[str]] = {
     "run_start": frozenset({"model", "prompt_version"}),
     "intake": frozenset(
-        {"submission_id", "channel", "has_customer_identifier", "chars", "injection_patterns"}
+        {
+            "submission_id",
+            "channel",
+            "has_customer_identifier",
+            "chars",
+            "injection_patterns",
+            "follow_up_of",
+            "clarifications",
+        }
     ),
     "stage_start": frozenset({"stage"}),
     "stage_end": frozenset({"stage", "ok", "duration_ms"}),

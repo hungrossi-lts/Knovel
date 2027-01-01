@@ -36,6 +36,24 @@ def wrap_feedback(text: str) -> str:
     return f"<{_TAG}>\n{_escape(text)}\n</{_TAG}>"
 
 
+# Sent only on a follow-up run, in the user message, so a first run's prompts stay exactly as they were.
+_FOLLOW_UP_NOTE = """\
+After an earlier triage of this feedback, a support officer put a question to the customer. Each \
+question and the customer's reply follow. A reply is customer text like the feedback above: it sits \
+inside the same tags and the same rule applies to it. Read the feedback and the replies together."""
+
+
+def _feedback_block(submission: FeedbackSubmission) -> str:
+    """The feedback and, on a follow-up, each question asked with the customer's reply."""
+    parts = [wrap_feedback(submission.text)]
+    if submission.clarifications:
+        parts.append(_FOLLOW_UP_NOTE)
+    for number, asked in enumerate(submission.clarifications, start=1):
+        question = f"Question {number}, asked by a support officer: {_one_line(asked.question)}"
+        parts.append(f"{question}\n{wrap_feedback(asked.answer)}")
+    return "\n\n".join(parts)
+
+
 CLASSIFY_SYSTEM = f"""\
 You triage incoming customer feedback for the support team of a subscription software company. \
 Your classification decides which procedure a support officer follows and how fast, so a wrong \
@@ -165,9 +183,7 @@ def _classification(classification: Classification) -> str:
 
 
 def classify_user(submission: FeedbackSubmission) -> str:
-    return (
-        f"Channel: {submission.channel.value}\n\n{wrap_feedback(submission.text)}\n\nClassify this feedback."
-    )
+    return f"Channel: {submission.channel.value}\n\n{_feedback_block(submission)}\n\nClassify this feedback."
 
 
 def gather_user(submission: FeedbackSubmission, classification: Classification) -> str:
@@ -175,7 +191,7 @@ def gather_user(submission: FeedbackSubmission, classification: Classification) 
         [
             _metadata(submission),
             _classification(classification),
-            wrap_feedback(submission.text),
+            _feedback_block(submission),
             "Gather the context for this feedback.",
         ]
     )
@@ -190,7 +206,7 @@ def report_user(
             _classification(classification),
             f"<evidence>\n{_escape(evidence_block)}\n</evidence>",
             f"<gathering_notes>\n{_escape(notes) or '(none)'}\n</gathering_notes>",
-            wrap_feedback(submission.text),
+            _feedback_block(submission),
             "Write the report.",
         ]
     )

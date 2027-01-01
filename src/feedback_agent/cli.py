@@ -10,9 +10,9 @@ from typing import Any
 from feedback_agent.config import Settings
 from feedback_agent.intake import build_submission, load_submission
 from feedback_agent.llm import LLM, make_client
-from feedback_agent.models import Channel, FeedbackReport
+from feedback_agent.models import Category, Channel, FeedbackReport, FeedbackSubmission, Urgency
 from feedback_agent.pipeline import run_pipeline
-from feedback_agent.review import decide, list_pending
+from feedback_agent.review import decide, list_pending, mark_superseded, start_follow_up
 from feedback_agent.runs import (
     ReportNotFound,
     RunExists,
@@ -30,6 +30,7 @@ EXIT_OK = 0
 EXIT_BAD_INPUT = 2
 STAGES = ("classify", "gather", "report")
 CREDENTIALS_HINT = "No working Claude credentials. Run: ant auth login   # or set ANTHROPIC_API_KEY"
+CORRECTION_HELP = "What the report should have said. Kept as a labelled test case for the eval."
 FAULT_HELP = "Exists to demonstrate failure handling: make {what} fail on purpose. Repeatable."
 
 
@@ -100,7 +101,29 @@ def _add_review_command(commands: Any) -> None:
             decision.add_argument(
                 "--action", required=True, dest="replacement_action", help="What should be done instead."
             )
+        if name != "approve":
+            decision.add_argument(
+                "--category", choices=list(Category), dest="correct_category", help=CORRECTION_HELP
+            )
+            decision.add_argument(
+                "--urgency", choices=list(Urgency), dest="correct_urgency", help=CORRECTION_HELP
+            )
         _add_runs_dir(decision)
+    corrections = actions.add_parser(
+        "corrections", help="Write every correction officers recorded as test cases for the eval."
+    )
+    corrections.add_argument("--out", type=Path, required=True, help="The eval set to write, for eval --set.")
+    _add_runs_dir(corrections)
+    reply = actions.add_parser(
+        "reply", help="Record the customer's answer to a question and triage again (costs tokens)."
+    )
+    reply.add_argument("report_id")
+    reply.add_argument("--answer", required=True, help="What the customer replied.")
+    reply.add_argument("--question", help="What was asked (default: the question the report suggests).")
+    reply.add_argument("--reviewer", required=True, help="Who put the question to the customer.")
+    reply.add_argument("--data-dir", type=Path, default=None, help="Mock data folder (default: data).")
+    reply.add_argument("--quiet", action="store_true", help="Do not print the trace while running.")
+    _add_runs_dir(reply)
 
 
 def _add_eval_command(commands: Any) -> None:
@@ -141,16 +164,46 @@ def _run(args: argparse.Namespace, llm_factory: LLMFactory) -> int:
             channel=args.channel or Channel.web_form.value,
             max_chars=settings.max_text_chars,
         )
+    _triage_and_save(
+        submission, settings, llm_factory, args.quiet, frozenset(args.fail_stage), frozenset(args.fail_tool)
+    )
+    return EXIT_OK
+
+
+def _triage_and_save(
+    submission: FeedbackSubmission,
+    settings: Settings,
+    llm_factory: LLMFactory,
+    quiet: bool,
+    fail_stages: frozenset[str] = frozenset(),
+    fail_tools: frozenset[str] = frozenset(),
+) -> None:
     ensure_can_save(settings.runs_dir, submission.id)  # before any model call is paid for
     store = DataStore(settings.data_dir)
-    trace = Trace(submission.id, echo=not args.quiet)
-    llm = llm_factory(settings, trace, frozenset(args.fail_stage))
-    report = run_pipeline(submission, llm, store, trace, settings, frozenset(args.fail_tool))
+    trace = Trace(submission.id, echo=not quiet)
+    llm = llm_factory(settings, trace, fail_stages)
+    report = run_pipeline(submission, llm, store, trace, settings, fail_tools)
     directory = save_run(report, trace, settings.runs_dir)
     print(render_markdown(report))
     print(f"Saved to {directory}", file=sys.stderr)
     if report.error and "authentication" in report.error:
         print(CREDENTIALS_HINT, file=sys.stderr)
+
+
+def _reply(args: argparse.Namespace, llm_factory: LLMFactory) -> int:
+    """Triage again with the customer's answer, then retire the report the question came from."""
+    settings = _settings(args)
+    follow_up = start_follow_up(
+        settings.runs_dir,
+        args.report_id,
+        answer=args.answer,
+        asked_by=args.reviewer,
+        question=args.question,
+        max_chars=settings.max_text_chars,
+    )
+    _triage_and_save(follow_up, settings, llm_factory, args.quiet)
+    mark_superseded(settings.runs_dir, args.report_id, follow_up.id)
+    print(f"Report {args.report_id} is now superseded by {follow_up.id}.", file=sys.stderr)
     return EXIT_OK
 
 
@@ -162,7 +215,20 @@ def _queue_line(report: FeedbackReport) -> str:
     )
 
 
-def _review(args: argparse.Namespace) -> int:
+def _corrections(runs_dir: Path, out: Path) -> int:
+    from feedback_agent.corrections import cases_from_reviews, write_cases  # pulls in the eval module
+
+    cases, skipped = cases_from_reviews(runs_dir)
+    write_cases(out, cases)
+    print(f"Wrote {len(cases)} test case{'' if len(cases) == 1 else 's'} to {out}.")
+    if skipped:
+        print(f"Left out {skipped} corrected report(s) that cannot be replayed as a single message.")
+    return EXIT_OK
+
+
+def _review(args: argparse.Namespace, llm_factory: LLMFactory) -> int:
+    if args.action == "reply":
+        return _reply(args, llm_factory)
     runs_dir = _settings(args).runs_dir
     if args.action == "list":
         pending = list_pending(runs_dir)
@@ -171,6 +237,8 @@ def _review(args: argparse.Namespace) -> int:
     if args.action == "show":
         print(render_markdown(load_report(runs_dir, args.report_id)))
         return EXIT_OK
+    if args.action == "corrections":
+        return _corrections(runs_dir, args.out)
     decision = {"approve": "approved", "override": "overridden", "reject": "rejected"}[args.action]
     report = decide(
         runs_dir,
@@ -179,6 +247,8 @@ def _review(args: argparse.Namespace) -> int:
         reviewer=args.reviewer,
         note=args.note,
         replacement_action=getattr(args, "replacement_action", None),
+        correct_category=getattr(args, "correct_category", None),
+        correct_urgency=getattr(args, "correct_urgency", None),
     )
     print(f"Report {report.submission.id} is now {report.status}.")
     return EXIT_OK
@@ -191,7 +261,7 @@ def main(argv: list[str] | None = None, llm_factory: LLMFactory | None = None) -
         if args.command == "run":
             return _run(args, factory)
         if args.command == "review":
-            return _review(args)
+            return _review(args, factory)
         from feedback_agent.evalrun import main_eval  # imported here: only this command needs it
 
         return main_eval(args, factory, _settings(args))

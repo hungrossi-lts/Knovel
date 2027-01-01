@@ -55,7 +55,7 @@ def run_pipeline(
     fail_tools: frozenset[str] = frozenset(),
 ) -> FeedbackReport:
     """Triage one submission. Always returns a report; a failed stage yields a degraded one."""
-    injection_hits = scan_for_injection(submission.text)
+    injection_hits = _injection_hits(submission)
     trace.event("run_start", model=settings.model, prompt_version=prompt_version())
     trace.event(
         "intake",
@@ -64,6 +64,7 @@ def run_pipeline(
         has_customer_identifier=bool(submission.customer_id or submission.email),
         chars=len(submission.text),
         injection_patterns=injection_hits,
+        **_follow_up_fields(submission),
     )
     progress = _Progress()
     try:
@@ -81,6 +82,18 @@ def run_pipeline(
         **trace.totals(),
     )
     return report
+
+
+def _injection_hits(submission: FeedbackSubmission) -> list[str]:
+    """Patterns found in anything the customer wrote: the feedback and every later reply."""
+    texts = [submission.text, *(asked.answer for asked in submission.clarifications)]
+    return list(dict.fromkeys(hit for text in texts for hit in scan_for_injection(text)))
+
+
+def _follow_up_fields(submission: FeedbackSubmission) -> dict[str, Any]:
+    if not submission.follow_up_of:
+        return {}
+    return {"follow_up_of": submission.follow_up_of, "clarifications": len(submission.clarifications)}
 
 
 def _triage(
