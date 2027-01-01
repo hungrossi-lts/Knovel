@@ -130,6 +130,7 @@ class ReportDraft(BaseModel):
     references: list[Reference] = Field(default_factory=list)
     suggested_actions: list[SuggestedAction] = Field(default_factory=list)
     confidence: Confidence
+    confidence_reason: str = ""
     open_questions: list[str] = Field(default_factory=list)
 
 

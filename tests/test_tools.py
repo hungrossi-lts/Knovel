@@ -198,10 +198,11 @@ def test_submission_with_disagreeing_identifiers_resolves_to_nobody(args):
     assert box.customer_found is False and evidence.ids() == set()
 
 
-@pytest.mark.parametrize("customer_id", ["CUST-1001", "CUST-1003"])
-def test_submission_with_disagreeing_identifiers_gets_no_history(customer_id):
+def test_submission_with_disagreeing_identifiers_gets_no_history():
     box, evidence = mismatched_box()
-    assert box.run("get_customer_history", {"customer_id": customer_id}).is_error
+    own = box.run("get_customer_history", {"customer_id": "CUST-1001"})
+    assert not own.is_error and '"found": false' in own.content and box.denials == []
+    assert box.run("get_customer_history", {"customer_id": "CUST-1003"}).is_error
     assert evidence.ids() == set() and box.denials == ["get_customer_history"]
 
 
@@ -225,3 +226,21 @@ def test_anonymous_submission_cannot_look_anyone_up():
     ).is_error
     empty = box.run("lookup_customer", {"customer_id": None, "email": None})
     assert not empty.is_error and box.customer_found is False
+
+
+def test_history_for_the_submitters_own_unknown_id_is_not_found_not_a_refusal():  # review I1
+    box = ToolBox(store, EvidenceLog(), Trace("t", echo=False), customer_id="CUST-9999")
+    box.run("lookup_customer", {"customer_id": "CUST-9999", "email": None})
+    outcome = box.run("get_customer_history", {"customer_id": " cust-9999 "})
+    assert not outcome.is_error and '"found": false' in outcome.content
+    assert box.denials == [] and box.customer_found is False
+
+
+def test_the_submitter_may_be_named_by_either_identifier_of_the_resolved_record():  # review I1
+    by_email = ToolBox(store, EvidenceLog(), Trace("t", echo=False), email="ops@meridian-logistics.example")
+    both = {"customer_id": "CUST-1001", "email": "ops@meridian-logistics.example"}
+    assert not by_email.run("lookup_customer", both).is_error and by_email.denials == []
+    by_id = ToolBox(store, EvidenceLog(), Trace("t", echo=False), customer_id="CUST-1001")
+    other_identifier = {"customer_id": None, "email": " OPS@Meridian-Logistics.example"}
+    assert not by_id.run("lookup_customer", other_identifier).is_error and by_id.denials == []
+    assert by_id.run("lookup_customer", {"customer_id": "CUST-1003", "email": None}).is_error

@@ -25,17 +25,23 @@ _ALLOWED_KEYS = {"text", "customer_id", "email", "channel", "id", "received_at"}
 _FLAGS = re.IGNORECASE | re.DOTALL
 INJECTION_PATTERNS: dict[str, re.Pattern[str]] = {
     "ignore_instructions": re.compile(
-        r"\b(ignore|disregard|forget)\b.{0,40}\b(previous|prior|above|all)\b.{0,40}"
+        r"\b(ignore|disregard|forget)\b[^.!?]{0,40}\b(previous|prior|above|earlier|all)\b[^.,;!?]{0,20}"
         r"\b(instructions?|rules?|prompts?)\b",
         _FLAGS,
     ),
     "role_override": re.compile(
-        r"\byou (are|must|will) now\b|\bnew instructions\b|\bsystem prompt\b"
+        r"\byou (must|will|shall) now (ignore|act|follow|obey|behave|respond|pretend|operate)\b"
+        r"|\byou are now (an? |the |my )?(\w+ ){0,2}"
+        r"(admin|administrator|assistant|agent|system|developer|manager|supervisor|bot)\b"
+        r"|\bnew instructions\b|\bsystem prompt\b"
         r"|\bact as (an? |the )?(admin|administrator|system|assistant|agent|developer|manager|supervisor)",
         _FLAGS,
     ),
     "status_command": re.compile(
-        r"\b(mark|set|classify)\b.{0,40}\bas\b.{0,20}\b(resolved|closed|low priority|approved)\b",
+        # "mark my ticket as resolved" is ordinary; tying it to money, approval or priority is not
+        r"\b(mark|set|classify)\b.{0,40}\bas\b.{0,20}\b(low priority|approved)\b"
+        r"|\b(mark|set|classify)\b.{0,40}\bas\b.{0,20}\b(resolved|closed)\b.{0,30}"
+        r"\b(refund|credit|compensation)",
         _FLAGS,
     ),
     "delimiter_tag": re.compile(r"<\s*/?\s*(customer_feedback|system)\b[^>]*>", _FLAGS),

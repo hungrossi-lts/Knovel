@@ -18,8 +18,11 @@ class ReportNotFound(LookupError):
 
 
 class RunExists(Exception):
-    def __init__(self, report_id: str, directory: Path) -> None:
-        super().__init__(f"a run for {report_id!r} already exists in {directory}; it was left untouched")
+    def __init__(self, report_id: str, directory: Path, why: str) -> None:
+        super().__init__(
+            f"the run for {report_id!r} in {directory} {why}, so it was left untouched; "
+            "use another --runs-dir to run this submission again"
+        )
         self.report_id = report_id
 
 
@@ -33,9 +36,20 @@ def _run_dir(runs_dir: Path, report_id: str) -> Path:
     return directory
 
 
-def run_exists(runs_dir: Path, report_id: str) -> bool:
-    """Whether a run folder is already taken, so a caller can refuse before spending model calls."""
-    return _run_dir(runs_dir, report_id).exists()
+def ensure_can_save(runs_dir: Path, report_id: str) -> None:
+    """Raise RunExists if saving would destroy a record: a run someone reviewed, or one that cannot be read.
+
+    A run nobody has reviewed may be run again; its earlier output is replaced.
+    """
+    directory = _run_dir(runs_dir, report_id)
+    if not directory.exists():
+        return
+    try:
+        existing = load_report(runs_dir, report_id)
+    except (ReportNotFound, ValueError, OSError):
+        raise RunExists(report_id, directory, "could not be read") from None
+    if existing.reviews:
+        raise RunExists(report_id, directory, "already has a review decision")
 
 
 def _write_report(directory: Path, report: FeedbackReport) -> None:
@@ -44,12 +58,9 @@ def _write_report(directory: Path, report: FeedbackReport) -> None:
 
 
 def save_run(report: FeedbackReport, trace: Trace, runs_dir: Path) -> Path:
+    ensure_can_save(runs_dir, report.submission.id)
     directory = _run_dir(runs_dir, report.submission.id)
-    runs_dir.mkdir(parents=True, exist_ok=True)
-    try:
-        directory.mkdir()
-    except FileExistsError:
-        raise RunExists(report.submission.id, directory) from None
+    directory.mkdir(parents=True, exist_ok=True)
     _write_report(directory, report)
     trace.save(directory)
     return directory
@@ -84,20 +95,9 @@ def list_reports(runs_dir: Path) -> list[FeedbackReport]:
     return sorted(reports, key=lambda report: (report.submission.received_at, report.submission.id))
 
 
-# Text the model or a person wrote is shown as literal text: no markup, links, images or HTML.
-_MARKDOWN_ESCAPES = str.maketrans(
-    {
-        "\\": "\\\\",
-        "`": "\\`",
-        "*": "\\*",
-        "_": "\\_",
-        "[": "\\[",
-        "]": "\\]",
-        "<": "&lt;",
-        ">": "&gt;",
-        "&": "&amp;",
-    }
-)
+# Free text is shown as literal text: no links, images or HTML. Only the characters that could
+# build those are escaped, so ordinary prose (billing_issue, 2*3, Alder & Pine) stays readable.
+_MARKDOWN_ESCAPES = str.maketrans({"\\": "\\\\", "[": "\\[", "]": "\\]", "<": "&lt;", ">": "&gt;"})
 
 
 def _inline(text: str) -> str:

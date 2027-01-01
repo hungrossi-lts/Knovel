@@ -11,6 +11,7 @@ from feedback_agent.grounding import (
     GroundingResult,
     collect_flags,
     final_confidence,
+    injection_reasons,
     settle_urgency,
     validate_grounding,
 )
@@ -22,6 +23,7 @@ from feedback_agent.models import (
     FeedbackReport,
     FeedbackSubmission,
     Flag,
+    ReportDraft,
     ReportStatus,
 )
 from feedback_agent.report import write_report
@@ -92,9 +94,11 @@ def _triage(
     with trace.stage("report"):
         draft = write_report(llm, submission, classification, evidence, gather)
     with trace.stage("validate"):
-        grounding = validate_grounding(draft, evidence, customer_known=gather.customer_found is True)
+        # Customer facts are dropped only when the lookup ran and found nobody, not when it failed.
+        grounding = validate_grounding(draft, evidence, customer_known=gather.customer_found is not False)
         flags = collect_flags(classification, gather, injection_hits, grounding, submission)
-        confidence, reasons = final_confidence(grounding.draft.confidence, flags)
+        specific = {Flag.possible_prompt_injection: injection_reasons(injection_hits, gather.denied_tools)}
+        confidence, reasons = final_confidence(grounding.draft.confidence, flags, specific)
         trace.event(
             "validation",
             ok=not grounding.stripped_ids,
@@ -135,10 +139,17 @@ def _assemble(
         references=clean.references,
         suggested_actions=clean.suggested_actions,
         confidence=confidence,
-        confidence_reasons=[*reasons, *grounding.notes],
+        confidence_reasons=[_own_rating(clean), *reasons, *grounding.notes],
         flags=flags,
         open_questions=questions,
     )
+
+
+def _own_rating(draft: ReportDraft) -> str:
+    """The model's own confidence and its reason, so a report never shows a rating with no reason."""
+    rating = f"The model rated its own confidence {draft.confidence}"
+    reason = " ".join(draft.confidence_reason.split())
+    return f"{rating}: {reason}" if reason else f"{rating}."
 
 
 def _trace_flags(trace: Trace, flags: list[Flag]) -> None:
@@ -155,10 +166,11 @@ def _degraded(
 ) -> FeedbackReport:
     """What a human gets when a stage fails: the feedback, what is known so far, and why it stopped."""
     classification, toolbox = progress.classification, progress.toolbox
+    anonymous = not (submission.customer_id or submission.email)
     raised = {
         Flag.ambiguous_classification: classification is not None and is_ambiguous(classification),
-        Flag.customer_not_found: toolbox is not None and toolbox.customer_found is False,
-        Flag.anonymous_submission: not (submission.customer_id or submission.email),
+        Flag.customer_not_found: toolbox is not None and toolbox.customer_found is False and not anonymous,
+        Flag.anonymous_submission: anonymous,
         Flag.tool_failure: toolbox is not None and bool(toolbox.failures),
         Flag.possible_prompt_injection: bool(injection_hits or (toolbox and toolbox.denials)),
     }

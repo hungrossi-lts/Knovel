@@ -33,6 +33,24 @@ CONFIDENCE_CEILINGS: dict[Flag, tuple[Confidence, str]] = {
 }
 
 
+DENIED_LOOKUP_REASON = (
+    "The agent asked for a customer record other than the submitter's; the lookup was refused."
+)
+
+
+def injection_reasons(injection_hits: list[str], denied_tools: list[str]) -> list[str]:
+    """Why possible_prompt_injection was raised: the text itself, a refused lookup, or both."""
+    reasons = []
+    if injection_hits:
+        patterns = ", ".join(injection_hits)
+        reasons.append(
+            f"The feedback contains text that looks like an attempt to instruct the agent ({patterns})."
+        )
+    if denied_tools:
+        reasons.append(DENIED_LOOKUP_REASON)
+    return reasons
+
+
 # What each report section is allowed to cite.
 KIND = {"customer fact": "customer record", "reference": "guideline or policy"}
 
@@ -60,14 +78,21 @@ def _clean_action(
     )
 
 
-def _keep_grounded(items: list, allowed: set[str], what: str, notes: list[str], stripped: list[str]) -> list:
+def _keep_grounded(
+    items: list, allowed: set[str], known: set[str], what: str, notes: list[str], stripped: list[str]
+) -> list:
     kept = []
     for item in items:
         if item.source_id in allowed:
             kept.append(item)
-            continue
-        stripped.append(item.source_id)
-        notes.append(f"Removed a {what} citing {item.source_id}: that is not a retrieved {KIND[what]}.")
+        elif item.source_id in known:  # a real record in the wrong section: removed, but not invented
+            notes.append(
+                f"Removed a {what} citing {item.source_id}: that record was retrieved, "
+                f"but it is not a {KIND[what]}."
+            )
+        else:
+            stripped.append(item.source_id)
+            notes.append(f"Removed a {what} citing {item.source_id}: it was not among the retrieved sources.")
     return kept
 
 
@@ -75,14 +100,14 @@ def validate_grounding(draft: ReportDraft, evidence: EvidenceLog, customer_known
     """Return a cleaned copy of the draft in which every claim cites a retrieved source of the right kind."""
     notes: list[str] = []
     stripped: list[str] = []
+    known = evidence.ids()
     customer_ids = evidence.ids_from(CUSTOMER_TOOLS)
-    facts = _keep_grounded(draft.customer_context, customer_ids, "customer fact", notes, stripped)
+    facts = _keep_grounded(draft.customer_context, customer_ids, known, "customer fact", notes, stripped)
     if facts and not customer_known:
         notes.append("Removed the customer context: no customer record was found for this submission.")
         facts = []
     reference_ids = evidence.ids_from(REFERENCE_TOOLS)
-    references = _keep_grounded(draft.references, reference_ids, "reference", notes, stripped)
-    known = evidence.ids()
+    references = _keep_grounded(draft.references, reference_ids, known, "reference", notes, stripped)
     actions = [_clean_action(action, known, notes, stripped) for action in draft.suggested_actions]
     cleaned = draft.model_copy(
         update={"customer_context": facts, "references": references, "suggested_actions": actions}
@@ -102,10 +127,11 @@ def collect_flags(
     grounding: GroundingResult,
     submission: FeedbackSubmission,
 ) -> list[Flag]:
+    anonymous = not (submission.customer_id or submission.email)
     raised = {
         Flag.ambiguous_classification: is_ambiguous(classification),
-        Flag.customer_not_found: gather.customer_found is False,
-        Flag.anonymous_submission: not (submission.customer_id or submission.email),
+        Flag.customer_not_found: gather.customer_found is False and not anonymous,
+        Flag.anonymous_submission: anonymous,
         Flag.missing_context: bool(gather.missing_sources),
         Flag.tool_failure: bool(gather.tool_failures),
         Flag.ungrounded_reference: bool(grounding.stripped_ids),
@@ -114,15 +140,20 @@ def collect_flags(
     return [flag for flag in Flag if raised[flag]]
 
 
-def final_confidence(model_confidence: Confidence, flags: list[Flag]) -> tuple[Confidence, list[str]]:
-    """The lower of the model's own rating and the strictest ceiling any flag sets."""
+def final_confidence(
+    model_confidence: Confidence, flags: list[Flag], specific: dict[Flag, list[str]] | None = None
+) -> tuple[Confidence, list[str]]:
+    """The lower of the model's own rating and the strictest ceiling any flag sets.
+
+    Every flag that sets a ceiling gives its reason, so a capped report always says why.
+    `specific` replaces a flag's general reason with the ones that apply to this run.
+    """
     confidence = model_confidence
     reasons: list[str] = []
     for flag in flags:
         if flag not in CONFIDENCE_CEILINGS:
             continue
         ceiling, reason = CONFIDENCE_CEILINGS[flag]
-        if ceiling.rank < model_confidence.rank:
-            reasons.append(reason)
+        reasons.extend((specific or {}).get(flag) or [reason])
         confidence = min(confidence, ceiling, key=lambda level: level.rank)
     return confidence, reasons

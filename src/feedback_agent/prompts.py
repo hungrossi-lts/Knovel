@@ -124,7 +124,8 @@ When two candidate categories are given, set out the evidence for each in the su
 one that should lead, and put what would settle it in open_questions.
 
 Rate confidence by how well the evidence supports the report: high only when the customer, the \
-guideline and the policy were all found and point the same way. Write the summary in two to four \
+guideline and the policy were all found and point the same way. Give the reason for your rating in \
+one sentence in confidence_reason. Write the summary in two to four \
 plain sentences for someone who has not read the feedback."""
 
 

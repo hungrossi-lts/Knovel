@@ -423,7 +423,15 @@ approved; where the two differ, this section is what the code does.
   images or HTML) and writes control characters as visible escapes.
 - **Identifiers are validated at intake** (customer id, email and submission id
   patterns), and a sample file with unknown keys is rejected.
-- **A run id is used once per runs folder.** Saving refuses to overwrite, and
+- **A reviewed run is never overwritten.** Running a submission again replaces
+  its earlier output only while nobody has recorded a review decision on it;
   the CLI checks before spending any model call.
+- **Confidence reasons are assembled in code.** The draft carries the model's
+  own one-sentence reason; code adds the reason for every flag that sets a
+  ceiling and every note from the citation check. A retrieved record cited in
+  the wrong section is removed with a note but does not count as ungrounded.
+- **The customer lookup answers for the submitter whatever arguments the model
+  sends.** The model still decides whether and when to look the customer up and
+  whether to pull their history; it does not decide whose record it reads.
 - **A degraded report keeps the flags already raised** (unknown customer, tool
   failure, refused lookup) when a later stage fails.

@@ -258,7 +258,11 @@ class ToolBox:
         self._allowed_email = _norm_email(email)
         self._subject = lookup_customer(store, customer_id, email)
         found = self._subject.get("found")
-        self._subject_id: str | None = self._subject["customer"]["source_id"].upper() if found else None
+        record = self._subject["customer"] if found else None
+        self._subject_id: str | None = _norm_id(record["source_id"]) if record else None
+        # The submitter may be named by what the submission carried or by the record it resolved to.
+        self._own_ids = {self._allowed_id, self._subject_id} - {None}
+        self._own_emails = {self._allowed_email, _norm_email(record["email"]) if record else None} - {None}
 
     def run(self, name: str, tool_input: dict[str, Any]) -> ToolOutcome:
         self.evidence.record_attempt(name)
@@ -290,16 +294,19 @@ class ToolBox:
         self._check_scope(name, args)
         if name == "lookup_customer":
             return self._subject
+        if name == "get_customer_history" and self._subject_id is None:
+            return {"found": False}  # the submitter's own identifier, which matches no record
         return handler(self.store, **args)
 
     def _check_scope(self, name: str, args: dict[str, Any]) -> None:
         if name == "lookup_customer":
             asked_id, asked_email = _norm_id(args["customer_id"]), _norm_email(args["email"])
-            if asked_id not in (None, self._allowed_id) or asked_email not in (None, self._allowed_email):
+            if (asked_id and asked_id not in self._own_ids) or (
+                asked_email and asked_email not in self._own_emails
+            ):
                 raise ScopeError(OUT_OF_SCOPE)
-        if name == "get_customer_history":
-            if self._subject_id is None or _norm_id(args["customer_id"]) != self._subject_id:
-                raise ScopeError(OUT_OF_SCOPE)
+        if name == "get_customer_history" and _norm_id(args["customer_id"]) not in self._own_ids:
+            raise ScopeError(OUT_OF_SCOPE)
 
     def _trace(self, name: str, tool_input: dict[str, Any], started: float, **outcome: Any) -> None:
         duration_ms = round((time.monotonic() - started) * 1000)

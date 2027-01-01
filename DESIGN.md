@@ -45,8 +45,9 @@ already worked out.
   rate and override rate tracked per release.
 - **Data:** real customer and policy retrieval (search over versioned policy
   documents), access control per tenant, and PII redaction in traces. The
-  ToolBox already limits lookups to the customer who wrote in; production needs
-  that enforced by the data service, not just by the agent.
+  ToolBox already limits lookups to the customer who wrote in, so the model's
+  lookup arguments are checked rather than trusted; production needs that
+  enforced by the data service.
 - **Safety:** the injection scan is a tripwire, not a defence. The real defence
   is structural (feedback is data, actions need approval, lookups are scoped)
   and should be tested with an adversarial set.

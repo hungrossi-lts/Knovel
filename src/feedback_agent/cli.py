@@ -13,7 +13,14 @@ from feedback_agent.llm import LLM, make_client
 from feedback_agent.models import Channel, FeedbackReport
 from feedback_agent.pipeline import run_pipeline
 from feedback_agent.review import decide, list_pending
-from feedback_agent.runs import ReportNotFound, RunExists, load_report, render_markdown, run_exists, save_run
+from feedback_agent.runs import (
+    ReportNotFound,
+    RunExists,
+    ensure_can_save,
+    load_report,
+    render_markdown,
+    save_run,
+)
 from feedback_agent.tools import TOOL_DEFINITIONS, DataSourceError, DataStore
 from feedback_agent.trace import Trace, visible
 
@@ -128,8 +135,7 @@ def _run(args: argparse.Namespace, llm_factory: LLMFactory) -> int:
             channel=args.channel or Channel.web_form.value,
             max_chars=settings.max_text_chars,
         )
-    if run_exists(settings.runs_dir, submission.id):
-        raise RunExists(submission.id, settings.runs_dir / submission.id)
+    ensure_can_save(settings.runs_dir, submission.id)  # before any model call is paid for
     store = DataStore(settings.data_dir)
     trace = Trace(submission.id, echo=not args.quiet)
     llm = llm_factory(settings, trace, frozenset(args.fail_stage))

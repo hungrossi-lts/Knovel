@@ -1,8 +1,10 @@
 import pytest
 
+from feedback_agent.review import decide
 from feedback_agent.runs import (
     ReportNotFound,
     RunExists,
+    ensure_can_save,
     list_reports,
     load_report,
     render_markdown,
@@ -45,12 +47,28 @@ def test_a_report_id_cannot_reach_outside_the_runs_directory(tmp_path, report_id
         load_report(tmp_path / "runs", report_id)
 
 
-def test_an_existing_run_is_never_overwritten(tmp_path):
+def test_a_run_nobody_has_reviewed_can_be_run_again(tmp_path):  # review I4
+    saved(tmp_path, DEGRADED_REPORT.model_copy(update={"submission": REPORT.submission}))
+    saved(tmp_path, REPORT)
+    assert load_report(tmp_path, REPORT.submission.id) == REPORT
+
+
+def test_a_reviewed_run_is_never_overwritten(tmp_path):
     saved(tmp_path)
+    decide(tmp_path, REPORT.submission.id, "approved", reviewer="dana")
     before = (tmp_path / REPORT.submission.id / "report.json").read_text(encoding="utf-8")
-    with pytest.raises(RunExists, match=REPORT.submission.id):
+    with pytest.raises(RunExists, match="review decision"):
         saved(tmp_path, REPORT.model_copy(update={"summary": "a different run"}))
+    with pytest.raises(RunExists, match="--runs-dir"):
+        ensure_can_save(tmp_path, REPORT.submission.id)
     assert (tmp_path / REPORT.submission.id / "report.json").read_text(encoding="utf-8") == before
+
+
+def test_a_run_folder_that_cannot_be_read_is_never_overwritten(tmp_path):
+    saved(tmp_path)
+    (tmp_path / REPORT.submission.id / "report.json").write_text("{not json", encoding="utf-8")
+    with pytest.raises(RunExists):
+        saved(tmp_path)
 
 
 def test_save_report_rewrites_the_report_and_leaves_the_trace(tmp_path):
@@ -126,7 +144,21 @@ def test_model_written_text_cannot_add_links_images_or_autolinks():
     text = render_markdown(hostile)
     assert "\\[pixel\\]" in text and "\\[click\\]" in text
     assert "http://" not in text and "https://" not in text and "www.evil" not in text
-    assert "\\*Approved\\*" in text and "<b>" not in text and "\\`admin\\`" in text and "&amp; done" in text
+    assert "<b>" not in text and "&lt;b&gt;now&lt;/b&gt;" in text
+
+
+def test_ordinary_prose_is_not_littered_with_escapes():  # review M3
+    plain = REPORT.model_copy(deep=True)
+    plain.summary = "Alder & Pine's plan_tier is *team*; classed as billing_issue (2*3 seats)."
+    assert "Alder & Pine's plan_tier is *team*; classed as billing_issue (2*3 seats)." in render_markdown(
+        plain
+    )
+
+
+def test_a_backslash_cannot_be_used_to_unescape_a_link():
+    hostile = REPORT.model_copy(deep=True)
+    hostile.summary = "see \\[here](http://evil.example)"
+    assert "\\\\\\[here\\]" in render_markdown(hostile)
 
 
 def test_a_value_inside_a_code_span_cannot_close_the_span():
@@ -136,12 +168,10 @@ def test_a_value_inside_a_code_span_cannot_close_the_span():
     assert "`POL'](http://evil.example)`" in text
 
 
-def test_run_exists_reports_whether_a_run_folder_is_taken(tmp_path):
-    from feedback_agent.runs import run_exists
-
-    assert run_exists(tmp_path, REPORT.submission.id) is False
+def test_a_new_or_unreviewed_run_may_be_saved(tmp_path):
+    ensure_can_save(tmp_path, REPORT.submission.id)
     saved(tmp_path)
-    assert run_exists(tmp_path, REPORT.submission.id) is True
+    ensure_can_save(tmp_path, REPORT.submission.id)
 
 
 def test_control_and_direction_characters_never_reach_the_rendered_report():

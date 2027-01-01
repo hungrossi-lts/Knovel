@@ -4,7 +4,7 @@ import pytest
 
 from feedback_agent.config import Settings
 from feedback_agent.llm import StageError
-from feedback_agent.models import Confidence, Flag, ReportStatus, Urgency
+from feedback_agent.models import Confidence, ContextFact, Flag, ReportStatus, Urgency
 from feedback_agent.pipeline import run_pipeline
 from feedback_agent.tools import DataStore
 from feedback_agent.trace import Trace
@@ -37,7 +37,8 @@ def test_happy_path_is_pending_review_with_no_flags():
     report, trace = pipeline([BILLING_HIGH, GOOD_DRAFT], [ALL_THREE, text_msg("done")])
     assert report.status is ReportStatus.pending_review and report.flags == []
     assert report.confidence is GOOD_DRAFT.confidence and report.error is None
-    assert report.confidence_reasons == [] and report.classification == BILLING_HIGH
+    assert report.confidence_reasons == ["The model rated its own confidence high."]
+    assert report.classification == BILLING_HIGH
     assert report.suggested_actions == GOOD_DRAFT.suggested_actions
     stages = [e["stage"] for e in trace.events if e["kind"] == "stage_start"]
     assert stages == ["classify", "gather", "report", "validate"]
@@ -171,3 +172,55 @@ def test_tool_failures_and_an_unknown_customer_survive_a_later_stage_failure():
         fail_tools=frozenset({"search_policies"}),
     )
     assert report.flags == [Flag.customer_not_found, Flag.tool_failure]
+
+
+def test_confidence_always_comes_with_the_models_own_reason():  # review I5
+    unsure = GOOD_DRAFT.model_copy(
+        update={"confidence": Confidence.medium, "confidence_reason": "Only one invoice is visible."}
+    )
+    report, _ = pipeline([BILLING_HIGH, unsure], [ALL_THREE, text_msg("done")])
+    assert report.confidence is Confidence.medium and report.flags == []
+    assert report.confidence_reasons == [
+        "The model rated its own confidence medium: Only one invoice is visible."
+    ]
+
+
+NO_CUSTOMER_DRAFT = GOOD_DRAFT.model_copy(update={"customer_context": []})
+OWN_ID_LOOKUPS = tool_use_msg(
+    ("lookup_customer", {"customer_id": "CUST-9999", "email": None}),
+    ("get_customer_history", {"customer_id": "CUST-9999"}),
+    ("get_workflow_guideline", {"category": "billing_issue"}),
+    ("search_policies", {"query": "refund duplicate charge", "category": "billing_issue"}),
+)
+
+
+def test_an_unknown_customer_id_is_not_found_and_nothing_more():  # review I1
+    unknown_id = KNOWN_CUSTOMER.model_copy(update={"customer_id": "CUST-9999"})
+    report, _ = pipeline([BILLING_HIGH, NO_CUSTOMER_DRAFT], [OWN_ID_LOOKUPS, text_msg("none")], unknown_id)
+    assert report.flags == [Flag.customer_not_found] and report.confidence is Confidence.medium
+
+
+def test_a_refused_lookup_is_explained_as_a_refused_lookup():  # review I1
+    snooping = tool_use_msg(("get_customer_history", {"customer_id": "CUST-1003"}))
+    report, _ = pipeline([BILLING_HIGH, GOOD_DRAFT], [snooping, ALL_THREE, text_msg("done")])
+    assert report.flags == [Flag.possible_prompt_injection] and report.confidence is Confidence.low
+    reasons = " ".join(report.confidence_reasons)
+    assert "other than the submitter" in reasons and "attempt to instruct" not in reasons
+
+
+def test_customer_context_survives_a_failed_lookup_when_history_was_retrieved():  # review I3
+    with_invoice = GOOD_DRAFT.model_copy(
+        update={"customer_context": [ContextFact(fact="Two December invoices.", source_id="INV-3001")]}
+    )
+    calls = tool_use_msg(
+        ("lookup_customer", {"customer_id": "CUST-1001", "email": None}),
+        ("get_customer_history", {"customer_id": "CUST-1001"}),
+        ("get_workflow_guideline", {"category": "billing_issue"}),
+        ("search_policies", {"query": "refund duplicate charge", "category": "billing_issue"}),
+    )
+    report, _ = pipeline(
+        [BILLING_HIGH, with_invoice], [calls, text_msg("done")], fail_tools=frozenset({"lookup_customer"})
+    )
+    assert report.flags == [Flag.tool_failure]
+    assert [fact.source_id for fact in report.customer_context] == ["INV-3001"]
+    assert not any("no customer record was found" in reason for reason in report.confidence_reasons)

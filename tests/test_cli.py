@@ -81,12 +81,23 @@ def test_metadata_flags_are_refused_with_a_file(tmp_path, sample_file, capsys):
     assert "--file" in capsys.readouterr().err
 
 
-def test_a_run_that_already_exists_is_refused_before_any_model_call(tmp_path, sample_file, capsys):
-    runs = tmp_path / "runs"
-    argv = ["run", "--file", str(sample_file), "--runs-dir", str(runs), "--quiet"]
+def test_a_failed_run_can_be_run_again_with_the_same_command(tmp_path, sample_file, capsys):  # review I4
+    argv = ["run", "--file", str(sample_file), "--runs-dir", str(tmp_path / "runs"), "--quiet"]
+    no_credentials = fake_factory([StageError("classify", "authentication failed")], [])
+    assert main(argv, llm_factory=no_credentials) == 0
+    assert "needs_manual_triage" in capsys.readouterr().out
     assert main(argv, llm_factory=fake_factory(*HAPPY)) == 0
+    assert "pending_review" in capsys.readouterr().out
+
+
+def test_a_reviewed_run_is_refused_before_any_model_call(tmp_path, sample_file, capsys):
+    runs = ["--runs-dir", str(tmp_path / "runs")]
+    argv = ["run", "--file", str(sample_file), *runs, "--quiet"]
+    assert main(argv, llm_factory=fake_factory(*HAPPY)) == 0
+    assert main(["review", "approve", "sample-01", "--reviewer", "dana", *runs]) == 0
+    capsys.readouterr()
     assert main(argv, llm_factory=fake_factory([], [])) == 2
-    assert "already exists" in capsys.readouterr().err
+    assert "review decision" in capsys.readouterr().err
 
 
 def test_missing_credentials_still_saves_and_explains(tmp_path, capsys):  # Review Focus 4

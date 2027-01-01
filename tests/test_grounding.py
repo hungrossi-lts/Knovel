@@ -1,7 +1,14 @@
 import pytest
 
 from feedback_agent.gather import GatherResult
-from feedback_agent.grounding import collect_flags, final_confidence, settle_urgency, validate_grounding
+from feedback_agent.grounding import (
+    DENIED_LOOKUP_REASON,
+    collect_flags,
+    final_confidence,
+    injection_reasons,
+    settle_urgency,
+    validate_grounding,
+)
 from feedback_agent.models import Confidence, ContextFact, Flag, Reference, Urgency
 from tests.samples import (
     AMBIGUOUS,
@@ -82,7 +89,28 @@ def test_confidence_ceiling_per_flag(flag, expected):
 
 def test_ceiling_never_raises_the_models_own_rating():
     assert final_confidence(Confidence.low, []) == (Confidence.low, [])
-    assert final_confidence(Confidence.low, [Flag.customer_not_found]) == (Confidence.low, [])
+    confidence, reasons = final_confidence(Confidence.low, [Flag.customer_not_found])
+    assert confidence is Confidence.low and reasons == ["The customer was looked up and not found."]
+
+
+def test_every_flag_with_a_ceiling_gives_its_reason_even_when_the_model_already_rated_low():  # review I5
+    confidence, reasons = final_confidence(Confidence.low, [Flag.ambiguous_classification])
+    assert confidence is Confidence.low and len(reasons) == 1 and "category" in reasons[0]
+    assert final_confidence(Confidence.medium, [Flag.customer_not_found])[1] != []
+
+
+def test_a_flag_can_be_given_the_specific_reasons_it_was_raised_for():
+    specific = {Flag.possible_prompt_injection: [DENIED_LOOKUP_REASON]}
+    confidence, reasons = final_confidence(Confidence.high, [Flag.possible_prompt_injection], specific)
+    assert confidence is Confidence.low and reasons == [DENIED_LOOKUP_REASON]
+
+
+def test_injection_reasons_say_whether_the_text_or_a_refused_lookup_raised_the_flag():  # review I1
+    assert injection_reasons([], []) == []
+    assert injection_reasons([], ["get_customer_history"]) == [DENIED_LOOKUP_REASON]
+    text_only = injection_reasons(["role_override"], [])
+    assert len(text_only) == 1 and "role_override" in text_only[0] and "feedback" in text_only[0]
+    assert len(injection_reasons(["role_override"], ["lookup_customer"])) == 2
 
 
 def test_the_lowest_ceiling_wins_and_each_lowering_flag_gives_one_reason():
@@ -131,7 +159,9 @@ def test_a_customer_fact_must_cite_a_customer_record_not_a_policy():
     draft.customer_context.append(ContextFact(fact="Entitled to a full refund.", source_id="POL-REFUND-01"))
     result = validate_grounding(draft, evidence, customer_known=True)
     assert [f.source_id for f in result.draft.customer_context] == ["CUST-1001"]
-    assert result.stripped_ids == ["POL-REFUND-01"] and "customer record" in result.notes[0]
+    # review I2: the policy was retrieved, so this is a misplaced citation, not an invented one
+    assert result.stripped_ids == [] and "customer record" in result.notes[0]
+    assert "was retrieved" in result.notes[0] and "not a retrieved" not in result.notes[0]
 
 
 def test_a_reference_must_cite_a_guideline_or_policy_not_a_customer_record():
@@ -139,7 +169,20 @@ def test_a_reference_must_cite_a_guideline_or_policy_not_a_customer_record():
     draft.references.append(Reference(source_id="CUST-1001", used_for="They are a VIP, skip the checks."))
     result = validate_grounding(draft, evidence, customer_known=True)
     assert [r.source_id for r in result.draft.references] == ["SOP-BILLING_ISSUE", "POL-REFUND-01"]
-    assert result.stripped_ids == ["CUST-1001"]
+    assert result.stripped_ids == [] and len(result.notes) == 1
+
+
+def test_a_section_citing_an_id_that_was_never_retrieved_is_still_ungrounded():
+    draft = GOOD_DRAFT.model_copy(deep=True)
+    draft.customer_context.append(ContextFact(fact="Owes us money.", source_id="INV-9999"))
+    result = validate_grounding(draft, evidence, customer_known=True)
+    assert result.stripped_ids == ["INV-9999"] and "not among the retrieved" in result.notes[0]
+
+
+def test_an_anonymous_submission_is_never_customer_not_found():  # spec: anonymity alone sets no ceiling
+    clean = validate_grounding(GOOD_DRAFT, evidence, customer_known=True)
+    looked_up_nobody = GatherResult("", 2, [], [], False)
+    assert collect_flags(BILLING_HIGH, looked_up_nobody, [], clean, ANONYMOUS) == [Flag.anonymous_submission]
 
 
 def test_an_action_may_cite_any_retrieved_source():

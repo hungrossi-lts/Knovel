@@ -134,12 +134,13 @@ sequenceDiagram
 2. Each successful tool call adds the records it returned to the evidence log.
 3. The report stage sees only that log and must cite an id for every customer
    fact, every reference and every suggested action.
-4. Code then checks each citation. An id that was never retrieved, or that is of
-   the wrong kind for its section (a policy id under "customer context"), is
-   removed and the report is flagged. An action left with no source is kept but
-   labelled as the agent's own judgement.
+4. Code then checks each citation. An id that was never retrieved is removed
+   and the report is flagged. A retrieved id cited in the wrong section (a
+   policy id under "customer context") is removed with a note. An action left
+   with no source is kept but labelled as the agent's own judgement.
 5. Final confidence is the lower of the model's own rating and the ceiling set
-   by any flag:
+   by any flag. The report lists the model's own reason and the reason for every
+   flag that sets a ceiling:
 
 | Flag | Raised when | Confidence ceiling |
 |---|---|---|
@@ -149,7 +150,7 @@ sequenceDiagram
 | `missing_context` | A required source was never consulted, even after the nudge | low |
 | `tool_failure` | A tool call raised | low |
 | `ungrounded_reference` | The draft cited something that was not retrieved | low |
-| `possible_prompt_injection` | The text looks like instructions to the agent, or the model tried to look up a different customer | low |
+| `possible_prompt_injection` | The text looks like instructions to the agent, or the agent asked for a customer other than the submitter (the reason says which) | low |
 
 Every suggested action is a proposal. The report says so, and the only way a
 report leaves `pending_review` is a person's decision.
@@ -200,8 +201,8 @@ No working Claude credentials. Run: ant auth login   # or set ANTHROPIC_API_KEY
 | [05-tool-failure](samples/inputs/05-tool-failure.json) | Policy search fails mid-run | `run --file samples/inputs/05-tool-failure.json --fail-tool search_policies` |
 
 Prefix each command with `uv run feedback-agent` and add `--runs-dir samples/runs`
-to reproduce the committed outputs. A run id can be used once per runs folder,
-so rerunning a sample needs a fresh `--runs-dir`.
+to reproduce the committed outputs. Running a sample again replaces its earlier
+output, unless someone has already recorded a review decision on it.
 
 ## Human review
 
