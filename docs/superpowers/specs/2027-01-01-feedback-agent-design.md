@@ -463,6 +463,9 @@ proportion for a two-day exercise and would grade the model with itself.
 **Evaluation**
 - Flags are compared both ways: expected flags that are missing, and raised
   flags that were not expected.
+  An item may list `allowed_flags`: flags that may be raised or not without
+  counting either way. Only the three category-borderline items use it, for
+  `ambiguous_classification`. Decided before the full run, not after it.
 - Items may name `expected_sources`; the report must cite each of them. This is
   the cheap measure of grounding.
 - In full mode the report's final category and urgency are scored, not the
@@ -477,3 +480,7 @@ proportion for a two-day exercise and would grade the model with itself.
 
 **Not done, on purpose:** LLM-as-judge scoring, OpenTelemetry export, a price
 table for dollar cost, a larger labelled set, repeated-run statistics.
+
+**Also added on the candidate's request:** a diagram for a non-technical reader
+(`docs/feedback-flow.svg`, at the top of the README), with a table that says for
+each step what happens, who does it and what protects the customer.

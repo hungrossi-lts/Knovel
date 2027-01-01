@@ -11,8 +11,8 @@ message, so that stage is a tool-calling loop in which the model chooses the
 lookups and sees the results before choosing again.
 
 I considered two alternatives. A fully fixed pipeline (always call every tool)
-is not an agent and cannot follow up, for example by pulling ticket history
-because the customer record shows a prior refund. A free ReAct agent that owns
+is not an agent and cannot follow up, say by pulling ticket history after
+seeing a prior refund. A free ReAct agent that owns
 the whole flow can skip the policy lookup or stop early, and is hard to test.
 The hybrid keeps flexibility where it helps and makes the rest predictable.
 
@@ -62,5 +62,6 @@ classification and the flags.
 - **Acting on accounts:** the agent only recommends. That is a deliberate limit,
   not a missing feature.
 
-Of the optional items, I built the small eval harness and the prompt-injection
-guardrails, because both bear directly on whether the report can be trusted.
+Of the optional items, I built the prompt-injection guardrails and an eval
+harness scoring category, urgency, flags and required citations, because both
+bear on whether the report can be trusted.
