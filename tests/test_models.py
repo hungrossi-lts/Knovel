@@ -1,0 +1,74 @@
+from datetime import UTC, datetime
+
+from feedback_agent.config import Settings
+from feedback_agent.models import (
+    Category,
+    Channel,
+    Confidence,
+    FeedbackReport,
+    FeedbackSubmission,
+    ReportStatus,
+    Urgency,
+)
+
+SUBMISSION = FeedbackSubmission(
+    id="fb-test-known",
+    text="I was charged twice this month, please refund one payment.",
+    customer_id="CUST-1001",
+    channel=Channel.email,
+    received_at=datetime(2027, 1, 4, 9, 0, tzinfo=UTC),
+)
+
+
+def test_urgency_and_confidence_are_ordered():
+    assert Urgency.low.rank < Urgency.medium.rank < Urgency.high.rank < Urgency.critical.rank
+    assert Confidence.low.rank < Confidence.medium.rank < Confidence.high.rank
+
+
+def test_category_values_match_the_spec():
+    assert {c.value for c in Category} == {
+        "bug_report",
+        "billing_issue",
+        "feature_request",
+        "praise",
+        "churn_risk",
+        "abuse_or_policy_violation",
+        "account_access",
+        "other",
+    }
+
+
+def test_report_round_trips_through_json():
+    report = FeedbackReport(
+        submission=SUBMISSION,
+        status=ReportStatus.pending_review,
+        summary="Customer reports a duplicate charge.",
+        category=Category.billing_issue,
+        urgency=Urgency.high,
+        confidence=Confidence.high,
+    )
+    assert FeedbackReport.model_validate_json(report.model_dump_json()) == report
+
+
+def test_report_lists_default_to_empty():
+    report = FeedbackReport(
+        submission=SUBMISSION,
+        status=ReportStatus.needs_manual_triage,
+        summary="",
+        confidence=Confidence.low,
+    )
+    assert report.flags == [] and report.suggested_actions == [] and report.reviews == []
+    assert report.classification is None and report.error is None
+
+
+def test_settings_reads_model_from_env(monkeypatch):
+    monkeypatch.setenv("FEEDBACK_AGENT_MODEL", "claude-sonnet-5-6")
+    assert Settings.from_env().model == "claude-sonnet-5-6"
+    monkeypatch.delenv("FEEDBACK_AGENT_MODEL")
+    assert Settings.from_env().model == "claude-opus-5-6"
+
+
+def test_settings_defaults_match_the_plan():
+    settings = Settings.from_env()
+    assert settings.effort == {"classify": "low", "gather": "medium", "report": "medium"}
+    assert (settings.max_turns, settings.max_text_chars, settings.max_tokens) == (6, 8000, 16000)

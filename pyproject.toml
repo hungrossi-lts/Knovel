@@ -1,0 +1,35 @@
+[project]
+name = "feedback-agent"
+version = "0.1.0"
+description = "Agentic triage of customer feedback into grounded, reviewable reports"
+readme = "README.md"
+authors = [{ name = "Hugo" }]
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=2.25.0",
+    "pydantic>=2.14.4",
+]
+
+[project.scripts]
+feedback-agent = "feedback_agent.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 110
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

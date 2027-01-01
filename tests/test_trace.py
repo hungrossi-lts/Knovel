@@ -1,0 +1,56 @@
+import io
+import json
+
+import pytest
+
+from feedback_agent.trace import Trace
+
+
+def test_events_are_numbered_and_echoed():
+    out = io.StringIO()
+    trace = Trace("run-1", stream=out)
+    trace.event("tool_call", tool="lookup_customer", ok=True)
+    trace.event("flag", flag="customer_not_found")
+    assert trace.events[0]["seq"] == 1 and trace.events[0]["kind"] == "tool_call"
+    assert trace.events[1]["seq"] == 2 and "at" in trace.events[1]
+    assert "lookup_customer" in out.getvalue()
+
+
+def test_echo_can_be_turned_off():
+    out = io.StringIO()
+    Trace("run-1", echo=False, stream=out).event("flag", flag="tool_failure")
+    assert out.getvalue() == ""
+
+
+def test_stage_records_success_with_duration():
+    trace = Trace("run-1", echo=False)
+    with trace.stage("classify"):
+        pass
+    assert [e["kind"] for e in trace.events] == ["stage_start", "stage_end"]
+    assert trace.events[1]["ok"] is True and trace.events[1]["duration_ms"] >= 0
+    assert trace.events[0]["stage"] == "classify"
+
+
+def test_stage_records_failure_and_reraises():
+    trace = Trace("run-1", echo=False)
+    with pytest.raises(RuntimeError):
+        with trace.stage("classify"):
+            raise RuntimeError("boom")
+    assert [e["kind"] for e in trace.events] == ["stage_start", "stage_end"]
+    assert trace.events[1]["ok"] is False
+
+
+def test_save_writes_jsonl_and_text(tmp_path):
+    trace = Trace("run-1", echo=False)
+    trace.event("flag", flag="customer_not_found")
+    trace.save(tmp_path)
+    lines = (tmp_path / "trace.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1 and json.loads(lines[0])["flag"] == "customer_not_found"
+    assert "customer_not_found" in (tmp_path / "trace.txt").read_text(encoding="utf-8")
+
+
+def test_non_serialisable_values_do_not_break_saving(tmp_path):
+    trace = Trace("run-1", echo=False)
+    trace.event("tool_call", tool="x", output={"when": object()})
+    trace.save(tmp_path)
+    assert (tmp_path / "trace.jsonl").exists()
