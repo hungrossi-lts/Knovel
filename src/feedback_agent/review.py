@@ -23,7 +23,7 @@ from feedback_agent.models import (
     ReviewDecision,
     Urgency,
 )
-from feedback_agent.runs import list_reports, load_report, save_report
+from feedback_agent.runs import ReportNotFound, list_reports, load_report, save_report
 
 REVIEWABLE = {ReportStatus.pending_review, ReportStatus.needs_manual_triage}
 DECISIONS = {
@@ -77,6 +77,14 @@ def _check_open(report: FeedbackReport, reviewer: str) -> None:
     """Anything an officer does to a report needs their name and a report that is still waiting."""
     if not reviewer or len(reviewer) > MAX_REVIEWER_CHARS or len(reviewer.splitlines()) != 1:
         raise ReviewError(f"a reviewer name is required: one line, at most {MAX_REVIEWER_CHARS} characters")
+    _check_waiting(report)
+
+
+def _check_waiting(report: FeedbackReport) -> None:
+    if report.superseded_by:
+        raise ReviewError(
+            f"report {report.submission.id} was already replaced by its follow-up {report.superseded_by}"
+        )
     if report.status not in REVIEWABLE:
         raise ReviewError(f"report {report.submission.id} was already reviewed ({report.status})")
 
@@ -156,14 +164,30 @@ def start_follow_up(
         "clarifications": conversation,
     }
     try:
-        return FeedbackSubmission.model_validate(fields)
+        follow_up = FeedbackSubmission.model_validate(fields)
     except ValidationError:
         raise ReviewError(f"report id {first.id!r} is too long to number a follow-up") from None
+    _check_id_is_free(runs_dir, follow_up.id, first.id)
+    return follow_up
+
+
+def _check_id_is_free(runs_dir: Path, follow_up_id: str, first_id: str) -> None:
+    """A follow-up may replace an earlier attempt at the same follow-up, never another run."""
+    try:
+        existing = load_report(runs_dir, follow_up_id)
+    except ReportNotFound:
+        return
+    if existing.submission.follow_up_of != first_id:
+        raise ReviewError(
+            f"a run named {follow_up_id} already exists and is not a follow-up of {first_id}; "
+            "move it out of the runs folder first"
+        )
 
 
 def mark_superseded(runs_dir: Path, report_id: str, follow_up_id: str) -> FeedbackReport:
     """Take a report out of the queue once its follow-up exists, and point it at the follow-up."""
     report = load_report(runs_dir, report_id)
+    _check_waiting(report)
     updated = report.model_copy(update={"status": ReportStatus.superseded, "superseded_by": follow_up_id})
     save_report(updated, runs_dir)
     return updated

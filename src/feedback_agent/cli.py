@@ -10,7 +10,7 @@ from typing import Any
 from feedback_agent.config import Settings
 from feedback_agent.intake import build_submission, load_submission
 from feedback_agent.llm import LLM, make_client
-from feedback_agent.models import Category, Channel, FeedbackReport, FeedbackSubmission, Urgency
+from feedback_agent.models import Category, Channel, FeedbackReport, FeedbackSubmission, ReportStatus, Urgency
 from feedback_agent.pipeline import run_pipeline
 from feedback_agent.review import decide, list_pending, mark_superseded, start_follow_up
 from feedback_agent.runs import (
@@ -103,10 +103,13 @@ def _add_review_command(commands: Any) -> None:
             )
         if name != "approve":
             decision.add_argument(
-                "--category", choices=list(Category), dest="correct_category", help=CORRECTION_HELP
+                "--category",
+                choices=[c.value for c in Category],
+                dest="correct_category",
+                help=CORRECTION_HELP,
             )
             decision.add_argument(
-                "--urgency", choices=list(Urgency), dest="correct_urgency", help=CORRECTION_HELP
+                "--urgency", choices=[u.value for u in Urgency], dest="correct_urgency", help=CORRECTION_HELP
             )
         _add_runs_dir(decision)
     corrections = actions.add_parser(
@@ -164,9 +167,10 @@ def _run(args: argparse.Namespace, llm_factory: LLMFactory) -> int:
             channel=args.channel or Channel.web_form.value,
             max_chars=settings.max_text_chars,
         )
-    _triage_and_save(
+    report, directory = _triage_and_save(
         submission, settings, llm_factory, args.quiet, frozenset(args.fail_stage), frozenset(args.fail_tool)
     )
+    _show(report, directory)
     return EXIT_OK
 
 
@@ -177,13 +181,16 @@ def _triage_and_save(
     quiet: bool,
     fail_stages: frozenset[str] = frozenset(),
     fail_tools: frozenset[str] = frozenset(),
-) -> None:
+) -> tuple[FeedbackReport, Path]:
     ensure_can_save(settings.runs_dir, submission.id)  # before any model call is paid for
     store = DataStore(settings.data_dir)
     trace = Trace(submission.id, echo=not quiet)
     llm = llm_factory(settings, trace, fail_stages)
     report = run_pipeline(submission, llm, store, trace, settings, fail_tools)
-    directory = save_run(report, trace, settings.runs_dir)
+    return report, save_run(report, trace, settings.runs_dir)
+
+
+def _show(report: FeedbackReport, directory: Path) -> None:
     print(render_markdown(report))
     print(f"Saved to {directory}", file=sys.stderr)
     if report.error and "authentication" in report.error:
@@ -201,9 +208,15 @@ def _reply(args: argparse.Namespace, llm_factory: LLMFactory) -> int:
         question=args.question,
         max_chars=settings.max_text_chars,
     )
-    _triage_and_save(follow_up, settings, llm_factory, args.quiet)
-    mark_superseded(settings.runs_dir, args.report_id, follow_up.id)
-    print(f"Report {args.report_id} is now superseded by {follow_up.id}.", file=sys.stderr)
+    report, directory = _triage_and_save(follow_up, settings, llm_factory, args.quiet)
+    if report.status is ReportStatus.needs_manual_triage:
+        # The first report is the better one to act on, so it keeps its place and the reply can be sent again.
+        outcome = f"The second triage failed, so report {args.report_id} stays in the queue. Run this again."
+    else:
+        mark_superseded(settings.runs_dir, args.report_id, follow_up.id)
+        outcome = f"Report {args.report_id} is now superseded by {follow_up.id}."
+    _show(report, directory)
+    print(outcome, file=sys.stderr)
     return EXIT_OK
 
 
@@ -222,7 +235,7 @@ def _corrections(runs_dir: Path, out: Path) -> int:
     write_cases(out, cases)
     print(f"Wrote {len(cases)} test case{'' if len(cases) == 1 else 's'} to {out}.")
     if skipped:
-        print(f"Left out {skipped} corrected report(s) that cannot be replayed as a single message.")
+        print(f"Left out {skipped} corrected report(s) that cannot be replayed as a test case.")
     return EXIT_OK
 
 

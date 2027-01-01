@@ -37,7 +37,8 @@ def _run_dir(runs_dir: Path, report_id: str) -> Path:
 
 
 def ensure_can_save(runs_dir: Path, report_id: str) -> None:
-    """Raise RunExists if saving would destroy a record: a run someone reviewed, or one that cannot be read.
+    """Raise RunExists if saving would destroy a record: a run someone reviewed, one a follow-up
+    replaced, or one that cannot be read.
 
     A run nobody has reviewed may be run again; its earlier output is replaced.
     """
@@ -50,6 +51,8 @@ def ensure_can_save(runs_dir: Path, report_id: str) -> None:
         raise RunExists(report_id, directory, "could not be read") from None
     if existing.reviews:
         raise RunExists(report_id, directory, "already has a review decision")
+    if existing.superseded_by:
+        raise RunExists(report_id, directory, f"was replaced by its follow-up {existing.superseded_by}")
 
 
 def _write_report(directory: Path, report: FeedbackReport) -> None:

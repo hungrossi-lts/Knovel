@@ -85,8 +85,10 @@ def run_pipeline(
 
 
 def _injection_hits(submission: FeedbackSubmission) -> list[str]:
-    """Patterns found in anything the customer wrote: the feedback and every later reply."""
-    texts = [submission.text, *(asked.answer for asked in submission.clarifications)]
+    """Patterns found in any text carried into the prompts: the feedback, every later reply, and
+    the questions asked, which may have been drafted by the model from the customer's own words."""
+    conversation = [text for asked in submission.clarifications for text in (asked.question, asked.answer)]
+    texts = [submission.text, *conversation]
     return list(dict.fromkeys(hit for text in texts for hit in scan_for_injection(text)))
 
 

@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 
 from feedback_agent.evalrun import EvalItem
-from feedback_agent.models import FeedbackReport
+from feedback_agent.models import FeedbackReport, Flag
 from feedback_agent.runs import list_reports
 
 _EVAL_PREFIX_CHARS = len("eval-")  # the eval runs a case under "eval-<id>", and ids stop at 64 characters
@@ -38,7 +38,7 @@ def _case(report: FeedbackReport) -> EvalItem | None:
         email=submission.email,
         expected_category=category,
         expected_urgency=urgency,
-        allowed_flags=report.flags,  # the officer judged the category and urgency, not the flags
+        allowed_flags=list(Flag),  # the officer judged the category and urgency, not the flags
         note=f"{why}: {last.note}" if last.note else why,
     )
 

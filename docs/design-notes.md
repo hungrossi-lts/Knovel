@@ -532,3 +532,71 @@ that feedback is received before it is processed, and the five samples were run
 again live under the new rule. None needed the follow-up message. A test now
 fails if a sample input is edited without its run being made again, or is dated
 after its run.
+
+## Amendment: human in the loop, two ways (2027-01-01)
+
+The first design stopped at approve, override or reject. Two things were missing:
+a way to use the customer's answer when the report was unsure, and a way for an
+officer's disagreement to outlive the one report it was recorded on.
+
+**Approaches considered**
+1. Let the agent talk to the customer itself. Rejected: it would send messages
+   nobody approved, which breaks the rule the rest of the system keeps.
+2. Feed officer corrections back into the classifier prompt as examples.
+   Rejected: a prompt that changes from reviewer input can be steered by anyone
+   with review access, every change would invalidate earlier eval results, and
+   fifteen cases cannot show whether an added example helped.
+3. The officer relays the question, the reply starts a second triage, and
+   corrections become eval cases. Chosen.
+
+**Loop 1: the customer's reply**
+- `review reply <id> --answer ... --reviewer ...` builds a new submission: the
+  original feedback, customer and receipt time, plus each question asked and its
+  reply. The id is the first report's id with `-r1`, `-r2` and so on.
+- The whole pipeline runs again. Nothing is resumed from the first run, so the
+  second report is checked as strictly as the first.
+- The question and the reply go into the user message of each stage. The reply
+  sits inside the same `<customer_feedback>` tags as the feedback and is scanned
+  for injection patterns; the question is reduced to one escaped line. The
+  system prompts do not change, so a first run's prompts are byte-for-byte what
+  they were and the prompt version is the same.
+- Once the follow-up is saved, the first report is marked `superseded` and
+  points at it. It leaves the queue and can no longer be decided.
+- If the second triage fails, a `needs_manual_triage` follow-up is saved like
+  any other failed run, but the first report is not superseded: it is the better
+  one to act on, and the same command can then be run again.
+- A follow-up may replace an earlier attempt at the same follow-up, never an
+  unrelated run that happens to carry its id. A superseded report cannot be run
+  again or decided.
+- The question is scanned for injection patterns too. It is usually the
+  classifier's own suggestion, which was written from the customer's words.
+
+**Loop 2: the officer's correction**
+- `review override` and `review reject` take `--category` and `--urgency`. An
+  approval cannot carry a correction.
+- `review corrections --out FILE` writes each report whose latest decision
+  carries a correction as an eval item: the customer's text and identifier, the
+  corrected category and urgency (the report's own value where the officer left
+  one alone), every flag allowed (the officer judged category and urgency, not
+  flags), and a note naming the reviewer. The file is rebuilt from the runs each time.
+- Follow-up reports are not exported, because an eval item is one message. The
+  command reports how many it left out.
+- Nothing reads the corrections except the eval. Acting on a result is a
+  person's decision.
+
+**Live check:** sample 03 was answered through `review reply` against the live
+model. The category moved from `churn_risk` to `bug_report` with `churn_risk`
+as second candidate, the report matched the reply to the open ticket it
+describes, and confidence stayed `low` because the classifier still rated the
+lead category a close call. The correction export was tried offline on a copy
+of the second eval run.
+
+**Review:** an independent review of this change found five state-handling
+gaps, each now fixed with a test: a failed second triage retired the good
+report; a follow-up could overwrite an unrelated run with the same id; a
+superseded report could be run again; exported cases tolerated only the wrong
+run's flags; and the suggested question reached the prompts unscanned. The live
+follow-up of sample 03 was made again after the fixes, with the same category,
+urgency and flag.
+
+All three diagrams show both loops as dashed arrows leaving the officer.

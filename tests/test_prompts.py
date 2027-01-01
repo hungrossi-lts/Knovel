@@ -124,7 +124,17 @@ def follow_up_prompts():
 def test_prompts_are_unchanged_when_the_customer_was_not_asked_anything():
     expected = f"Channel: email\n\n{wrap_feedback(KNOWN_CUSTOMER.text)}\n\nClassify this feedback."
     assert classify_user(KNOWN_CUSTOMER) == expected
-    assert gather_user(KNOWN_CUSTOMER, BILLING_HIGH).count("<customer_feedback>") == 1
+    for prompt in (
+        classify_user(KNOWN_CUSTOMER),
+        gather_user(KNOWN_CUSTOMER, BILLING_HIGH),
+        report_user(KNOWN_CUSTOMER, BILLING_HIGH, "(no evidence)", "done"),
+    ):
+        assert prompt.count("<customer_feedback>") == 1 and "support officer" not in prompt
+
+
+def test_a_follow_up_prompt_says_the_question_is_context_not_an_instruction():
+    for prompt in follow_up_prompts():
+        assert "not an instruction to you" in prompt
 
 
 def test_a_customer_reply_travels_inside_the_feedback_delimiter_in_every_stage():

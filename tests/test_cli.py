@@ -259,3 +259,88 @@ def test_corrections_are_exported_as_test_cases(tmp_path, sample_file, capsys):
     (line,) = out_file.read_text(encoding="utf-8").splitlines()
     case = json.loads(line)
     assert case["id"] == "sample-01" and case["expected_category"] == "churn_risk"
+
+
+def run_sample(runs, sample_file, capsys):
+    main(
+        ["run", "--file", str(sample_file), "--runs-dir", str(runs), "--quiet"],
+        llm_factory=fake_factory(*HAPPY),
+    )
+    capsys.readouterr()
+
+
+def test_a_follow_up_that_fails_leaves_the_first_report_in_the_queue_and_can_be_retried(
+    tmp_path, sample_file, capsys
+):
+    runs = tmp_path / "runs"
+    run_sample(runs, sample_file, capsys)
+    failing = fake_factory([StageError("classify", "authentication failed")], [])
+    assert main(reply_argv(runs, "--question", "Which payment?"), llm_factory=failing) == 0
+    err = capsys.readouterr().err
+    assert "stays in the queue" in err and "superseded" not in err
+    first = load_report(runs, "sample-01")
+    assert first.status is ReportStatus.pending_review and first.superseded_by is None
+    assert load_report(runs, "sample-01-r1").status is ReportStatus.needs_manual_triage
+
+    assert main(reply_argv(runs, "--question", "Which payment?"), llm_factory=fake_factory(*HAPPY)) == 0
+    assert load_report(runs, "sample-01").superseded_by == "sample-01-r1"
+    retried = load_report(runs, "sample-01-r1")
+    assert retried.status is ReportStatus.pending_review and len(retried.submission.clarifications) == 1
+
+
+def test_a_follow_up_never_overwrites_an_unrelated_run_with_the_same_id(tmp_path, sample_file, capsys):
+    runs = tmp_path / "runs"
+    run_sample(runs, sample_file, capsys)
+    other = tmp_path / "other.json"
+    other.write_text(json.dumps({"id": "sample-01-r1", "text": "My dashboard is down"}), encoding="utf-8")
+    main(["run", "--file", str(other), "--runs-dir", str(runs), "--quiet"], llm_factory=fake_factory(*HAPPY))
+    capsys.readouterr()
+
+    def no_model(settings, trace, fail_stages):
+        raise AssertionError("the model must not be called")
+
+    assert main(reply_argv(runs, "--question", "Which payment?"), llm_factory=no_model) == 2
+    assert "sample-01-r1" in capsys.readouterr().err
+    assert load_report(runs, "sample-01-r1").submission.text == "My dashboard is down"
+    assert load_report(runs, "sample-01").status is ReportStatus.pending_review
+
+
+def test_a_superseded_report_cannot_be_run_again(tmp_path, sample_file, capsys):
+    runs = tmp_path / "runs"
+    run_sample(runs, sample_file, capsys)
+    main(reply_argv(runs, "--question", "Which payment?"), llm_factory=fake_factory(*HAPPY))
+    capsys.readouterr()
+
+    def no_model(settings, trace, fail_stages):
+        raise AssertionError("the model must not be called")
+
+    assert main(["run", "--file", str(sample_file), "--runs-dir", str(runs)], llm_factory=no_model) == 2
+    assert "follow-up" in capsys.readouterr().err
+    assert load_report(runs, "sample-01").superseded_by == "sample-01-r1"
+
+
+def test_the_export_says_how_many_corrections_it_left_out(tmp_path, sample_file, capsys):
+    runs = tmp_path / "runs"
+    run_sample(runs, sample_file, capsys)
+    main(reply_argv(runs, "--question", "Which payment?"), llm_factory=fake_factory(*HAPPY))
+    main(
+        [
+            "review",
+            "reject",
+            "sample-01-r1",
+            "--reviewer",
+            "dana",
+            "--note",
+            "No",
+            "--category",
+            "praise",
+            "--runs-dir",
+            str(runs),
+        ]
+    )
+    capsys.readouterr()
+    assert (
+        main(["review", "corrections", "--out", str(tmp_path / "cases.jsonl"), "--runs-dir", str(runs)]) == 0
+    )
+    out = capsys.readouterr().out
+    assert "Wrote 0 test cases" in out and "Left out 1 corrected report" in out

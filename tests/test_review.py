@@ -168,7 +168,7 @@ def test_a_superseded_report_leaves_the_queue_and_points_at_its_follow_up(tmp_pa
     assert report.status is ReportStatus.superseded and report.superseded_by == f"{rid}-r1"
     assert list_pending(tmp_path) == []
     assert f"Superseded by: `{rid}-r1`" in (tmp_path / rid / "report.md").read_text(encoding="utf-8")
-    with pytest.raises(ReviewError, match="already"):
+    with pytest.raises(ReviewError, match=f"already replaced by its follow-up {rid}-r1"):
         decide(tmp_path, rid, "approved", reviewer="dana")
 
 
@@ -211,3 +211,24 @@ def test_a_correction_must_use_a_known_category_and_urgency(tmp_path, wrong):
     with pytest.raises(ReviewError, match="expected one of"):
         decide(tmp_path, rid, "rejected", reviewer="dana", note="Wrong", **wrong)
     assert load_report(tmp_path, rid).reviews == []
+
+
+def test_only_a_waiting_report_can_be_superseded(tmp_path):
+    rid = saved(tmp_path)
+    decide(tmp_path, rid, "approved", reviewer="dana")
+    with pytest.raises(ReviewError, match="already"):
+        mark_superseded(tmp_path, rid, f"{rid}-r1")
+    assert load_report(tmp_path, rid).status is ReportStatus.approved
+
+
+def test_an_id_too_long_to_number_is_refused(tmp_path):
+    long_id = "a" * 62
+    report = ASKED.model_copy(update={"submission": ASKED.submission.model_copy(update={"id": long_id})})
+    with pytest.raises(ReviewError, match="too long"):
+        start_follow_up(tmp_path, saved(tmp_path, report), answer="The second one", asked_by="dana")
+
+
+def test_a_first_report_whose_id_ends_like_a_follow_up_keeps_its_whole_id(tmp_path):
+    report = ASKED.model_copy(update={"submission": ASKED.submission.model_copy(update={"id": "ticket-r7"})})
+    follow_up = start_follow_up(tmp_path, saved(tmp_path, report), answer="The second one", asked_by="dana")
+    assert follow_up.id == "ticket-r7-r1" and follow_up.follow_up_of == "ticket-r7"

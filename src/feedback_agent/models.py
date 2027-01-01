@@ -176,4 +176,4 @@ class FeedbackReport(BaseModel):
     open_questions: list[str] = Field(default_factory=list)
     error: str | None = None
     reviews: list[ReviewDecision] = Field(default_factory=list)
-    superseded_by: str | None = None
+    superseded_by: str | None = Field(default=None, pattern=SUBMISSION_ID_PATTERN)

@@ -1,5 +1,5 @@
 from feedback_agent.corrections import cases_from_reviews, write_cases
-from feedback_agent.evalrun import load_items
+from feedback_agent.evalrun import load_items, run_eval
 from feedback_agent.models import Category, Flag, Urgency
 from feedback_agent.review import decide
 from feedback_agent.runs import save_run
@@ -21,7 +21,7 @@ def test_a_corrected_report_becomes_a_labelled_case(tmp_path):
     assert case.email == REPORT_NOT_FOUND.submission.email and case.customer_id is None
     assert case.expected_category is Category.churn_risk
     assert case.expected_urgency is REPORT_NOT_FOUND.urgency  # the officer left the urgency as it was
-    assert case.allowed_flags == [Flag.customer_not_found] and case.expected_flags == []
+    assert case.allowed_flags == list(Flag) and case.expected_flags == []
     assert "dana" in case.note and "They are leaving" in case.note
 
 
@@ -71,3 +71,13 @@ def test_writing_no_cases_leaves_an_empty_file_rather_than_a_stale_one(tmp_path)
     path.write_text("stale\n", encoding="utf-8")
     write_cases(path, [])
     assert path.read_text(encoding="utf-8") == ""
+
+
+def test_a_corrected_case_passes_when_the_replay_gets_it_right_whatever_flags_it_raises(tmp_path):
+    decide(tmp_path, saved(tmp_path), "rejected", reviewer="dana", note="No", correct_category="churn_risk")
+    (case,) = cases_from_reviews(tmp_path)[0]
+    replay = REPORT.model_copy(
+        update={"category": Category.churn_risk, "flags": [Flag.ambiguous_classification]}
+    )
+    summary = run_eval([case], None, lambda submission, trace: replay)
+    assert summary.results[0].passed, summary.misses
