@@ -3,6 +3,9 @@
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
+from feedback_agent.evidence import EvidenceLog
+from feedback_agent.gather import GatherResult
+from feedback_agent.grounding import GroundingResult
 from feedback_agent.models import (
     Category,
     Channel,
@@ -105,6 +108,35 @@ GOOD_DRAFT = ReportDraft(
     confidence=Confidence.high,
 )
 DRAFT_WITH_CUSTOMER_FACTS = GOOD_DRAFT
+
+
+def make_evidence() -> EvidenceLog:
+    """What a successful gather for KNOWN_CUSTOMER leaves behind."""
+    log = EvidenceLog()
+    for tool in ("lookup_customer", "get_workflow_guideline", "search_policies"):
+        log.record_attempt(tool)
+    log.add(
+        "lookup_customer", [{"source_id": "CUST-1001", "name": "Meridian Logistics", "tier": "enterprise"}]
+    )
+    log.add(
+        "get_workflow_guideline", [{"source_id": "SOP-BILLING_ISSUE", "title": "Handling billing complaints"}]
+    )
+    log.add("search_policies", [{"source_id": "POL-REFUND-01", "title": "Refund policy"}])
+    return log
+
+
+GATHER_OK = GatherResult(
+    notes="Found the customer, the billing SOP and the refund policy.",
+    turns=2,
+    missing_sources=[],
+    tool_failures=[],
+    customer_found=True,
+)
+GROUNDING_WITH_STRIPS = GroundingResult(
+    draft=GOOD_DRAFT,
+    stripped_ids=["POL-MADEUP-07"],
+    notes=["Removed a reference to POL-MADEUP-07: it was not among the retrieved sources."],
+)
 
 REPORT = FeedbackReport(
     submission=KNOWN_CUSTOMER,
