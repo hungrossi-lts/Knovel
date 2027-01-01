@@ -399,3 +399,31 @@ written before the code they cover.
 - The submission deadline date.
 - The repo name and whether it is public.
 - Name to put on the README.
+
+## Amendments during build
+
+Changes made while building, each with a test. The text above is the design as
+approved; where the two differ, this section is what the code does.
+
+- **Every suggested action needs approval.** The draft no longer carries a
+  model-set `requires_approval` field: whether a person must approve is not the
+  model's call. An action with no retrieved source is always marked as the
+  agent's own judgement.
+- **Lookups are limited to the submitter.** The toolbox resolves the customer
+  once, in code, from the identifiers that came with the feedback. A tool call
+  naming any other customer is refused, recorded in the trace and raises
+  `possible_prompt_injection`. When an id and an email are both given they must
+  name the same record.
+- **Citations are checked by kind as well as by existence.** Customer facts must
+  cite a customer, ticket or invoice record; references must cite a guideline or
+  policy.
+- **Feedback and model-written text are treated as untrusted on the way out
+  too.** Angle brackets are escaped inside prompts, including text carried from
+  an earlier stage; the rendered report shows free text literally (no links,
+  images or HTML) and writes control characters as visible escapes.
+- **Identifiers are validated at intake** (customer id, email and submission id
+  patterns), and a sample file with unknown keys is rejected.
+- **A run id is used once per runs folder.** Saving refuses to overwrite, and
+  the CLI checks before spending any model call.
+- **A degraded report keeps the flags already raised** (unknown customer, tool
+  failure, refused lookup) when a later stage fails.
