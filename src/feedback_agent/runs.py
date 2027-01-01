@@ -153,10 +153,8 @@ def render_markdown(report: FeedbackReport) -> str:
     ]
     if report.error:
         header.append(f"- Error: {_inline(report.error)}")
-    confidence = [
-        f"**{report.confidence}**",
-        *(f"- {_inline(reason)}" for reason in report.confidence_reasons),
-    ]
+    reasons = [f"- {_inline(reason)}" for reason in report.confidence_reasons]
+    confidence = [f"**{report.confidence}**", *([""] if reasons else []), *reasons]
     facts = [f"- {_inline(fact.fact)} (`{_inline(fact.source_id)}`)" for fact in report.customer_context]
     references = [f"- `{_inline(ref.source_id)}`: {_inline(ref.used_for)}" for ref in report.references]
     sections = [
