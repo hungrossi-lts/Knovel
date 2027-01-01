@@ -1,0 +1,7 @@
+{
+  "id": "sample-05-tool-failure",
+  "customer_id": "CUST-1004",
+  "channel": "email",
+  "received_at": "2027-01-04T14:10:00+00:00",
+  "text": "We were refunded in September for a billing mistake, and now the December invoice is wrong again: we are being charged for 25 seats but only have 19. Is a second refund possible?"
+}

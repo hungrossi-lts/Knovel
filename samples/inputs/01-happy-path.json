@@ -1,0 +1,7 @@
+{
+  "id": "sample-01-happy-path",
+  "customer_id": "CUST-1001",
+  "channel": "email",
+  "received_at": "2027-01-04T09:00:00+00:00",
+  "text": "Hi, our December invoice seems to have been charged twice. Two payments of $2,400 left our account on 1 December. Could you please refund the duplicate? Thanks, Meridian Logistics accounts team"
+}
