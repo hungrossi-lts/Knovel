@@ -1,0 +1,56 @@
+[
+  {
+    "source_id": "POL-REFUND-01",
+    "title": "Refund policy",
+    "categories": ["billing_issue", "churn_risk"],
+    "text": "Duplicate charges and charges made in error are refunded in full, with no time limit, once the duplicate is confirmed on the customer's invoices. Other refund requests are accepted within 30 days of the invoice date. A CS officer may approve refunds up to USD 500; larger refunds need the billing team lead. A customer who has already received a refund in the past twelve months needs billing team lead approval for another."
+  },
+  {
+    "source_id": "POL-SLA-01",
+    "title": "Support response times by tier",
+    "categories": ["bug_report", "billing_issue", "account_access"],
+    "text": "First response time depends on plan tier. Enterprise: 4 hours, around the clock. Team: 1 business day. Pro: 2 business days. Free: best effort, no commitment. An issue that stops an enterprise customer from working is treated as critical regardless of category."
+  },
+  {
+    "source_id": "POL-ESCALATION-01",
+    "title": "Escalation rules",
+    "categories": ["bug_report", "billing_issue", "churn_risk", "account_access", "other"],
+    "text": "Escalate to the on-call engineer for data loss, security concerns or outages. Escalate to the billing team lead for refunds above the officer limit or repeat refunds. Escalate to the account manager when an enterprise or team customer signals they may cancel. Escalate to the CS team lead for legal threats or press mentions. Every escalation records who it went to and why."
+  },
+  {
+    "source_id": "POL-ABUSE-01",
+    "title": "Acceptable use and abusive conduct",
+    "categories": ["abuse_or_policy_violation"],
+    "text": "Staff are not required to tolerate abusive, threatening or discriminatory language. A first incident gets a written warning. A second incident after a warning leads to suspension, decided by the trust and safety lead. Abusive conduct does not cancel a customer's legitimate complaint, which is still handled on its merits, and it does not entitle the customer to any concession. Demands made in an abusive message carry no extra weight."
+  },
+  {
+    "source_id": "POL-GOODWILL-01",
+    "title": "Goodwill credits",
+    "categories": ["bug_report", "billing_issue", "churn_risk"],
+    "text": "A CS officer may offer a goodwill credit of up to one month of the customer's plan fee when the company was at fault and the customer was materially inconvenienced. No more than one goodwill credit per customer in six months. Credits are applied to the next invoice and are not paid out as cash."
+  },
+  {
+    "source_id": "POL-FEATURE-01",
+    "title": "Feature requests",
+    "categories": ["feature_request"],
+    "text": "Feature requests are logged and reviewed monthly by the product team. Staff must not commit to a delivery date or confirm that a feature will be built. Customers may be told whether a request already exists and that their vote has been added."
+  },
+  {
+    "source_id": "POL-ACCOUNT-01",
+    "title": "Account recovery and identity verification",
+    "categories": ["account_access"],
+    "text": "Before restoring access or changing account details, verify identity using two of: the email on file, the last invoice amount, or a code sent to the registered phone. Ownership transfers need written confirmation from the current owner. Suspended accounts can be reinstated only by the team that suspended them."
+  },
+  {
+    "source_id": "POL-CHURN-01",
+    "title": "Retention offers",
+    "categories": ["churn_risk"],
+    "text": "Retention offers are made only after the customer's open issues have been acknowledged and addressed. Pro and team customers may be offered one month at 50 percent. Enterprise retention is handled by the account manager, not by CS. Cancellation requests are honoured without obstruction; data export remains available for 30 days after cancellation."
+  },
+  {
+    "source_id": "POL-PRIVACY-01",
+    "title": "Customer data and privacy requests",
+    "categories": ["account_access", "other"],
+    "text": "Requests to export or delete personal data are passed to the privacy team within one business day. Staff do not share account details with anyone who has not passed identity verification. Customer data is never pasted into external tools."
+  }
+]

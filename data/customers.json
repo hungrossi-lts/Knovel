@@ -1,0 +1,96 @@
+[
+  {
+    "source_id": "CUST-1001",
+    "name": "Meridian Logistics",
+    "email": "ops@meridian-logistics.example",
+    "tier": "enterprise",
+    "plan": "Enterprise (monthly, 120 seats)",
+    "status": "active",
+    "customer_since": "2021-03-15",
+    "tickets": [
+      {"source_id": "TKT-2001", "opened_at": "2026-08-12", "category": "bug_report", "status": "resolved", "summary": "CSV export dropped the last column; fixed in a patch release."},
+      {"source_id": "TKT-2002", "opened_at": "2026-11-03", "category": "feature_request", "status": "closed", "summary": "Asked for SSO group mapping; added to the roadmap."}
+    ],
+    "invoices": [
+      {"source_id": "INV-3001", "issued_at": "2026-12-01", "amount": 2400.00, "currency": "USD", "status": "paid", "description": "Enterprise plan, December 2026"},
+      {"source_id": "INV-3002", "issued_at": "2026-12-01", "amount": 2400.00, "currency": "USD", "status": "paid", "description": "Enterprise plan, December 2026"},
+      {"source_id": "INV-3003", "issued_at": "2026-11-01", "amount": 2400.00, "currency": "USD", "status": "paid", "description": "Enterprise plan, November 2026"}
+    ]
+  },
+  {
+    "source_id": "CUST-1002",
+    "name": "Priya Raman",
+    "email": "priya.raman@mailbox.example",
+    "tier": "free",
+    "plan": "Free",
+    "status": "active",
+    "customer_since": "2026-12-08",
+    "tickets": [],
+    "invoices": []
+  },
+  {
+    "source_id": "CUST-1003",
+    "name": "Foxglove Studio",
+    "email": "hello@foxglove-studio.example",
+    "tier": "pro",
+    "plan": "Pro (monthly, 8 seats)",
+    "status": "active",
+    "customer_since": "2024-06-02",
+    "tickets": [
+      {"source_id": "TKT-2003", "opened_at": "2026-10-04", "category": "bug_report", "status": "resolved", "summary": "Dashboard widgets failed to load for two days."},
+      {"source_id": "TKT-2004", "opened_at": "2026-10-21", "category": "bug_report", "status": "resolved", "summary": "Notifications sent twice."},
+      {"source_id": "TKT-2005", "opened_at": "2026-11-09", "category": "billing_issue", "status": "resolved", "summary": "Seat count on invoice did not match the account; corrected."},
+      {"source_id": "TKT-2006", "opened_at": "2026-11-27", "category": "bug_report", "status": "open", "summary": "Exports time out on large projects."},
+      {"source_id": "TKT-2007", "opened_at": "2026-12-15", "category": "churn_risk", "status": "open", "summary": "Asked how to export all data and what the cancellation notice period is."}
+    ],
+    "invoices": [
+      {"source_id": "INV-3004", "issued_at": "2026-12-02", "amount": 232.00, "currency": "USD", "status": "paid", "description": "Pro plan, December 2026"}
+    ]
+  },
+  {
+    "source_id": "CUST-1004",
+    "name": "Brightwater Clinic",
+    "email": "admin@brightwater-clinic.example",
+    "tier": "team",
+    "plan": "Team (monthly, 25 seats)",
+    "status": "active",
+    "customer_since": "2023-01-20",
+    "tickets": [
+      {"source_id": "TKT-2008", "opened_at": "2026-09-18", "category": "billing_issue", "status": "resolved", "summary": "Charged for seats removed mid-cycle; refunded the September invoice."}
+    ],
+    "invoices": [
+      {"source_id": "INV-3005", "issued_at": "2026-09-01", "amount": 475.00, "currency": "USD", "status": "refunded", "description": "Team plan, September 2026"},
+      {"source_id": "INV-3006", "issued_at": "2026-12-01", "amount": 475.00, "currency": "USD", "status": "paid", "description": "Team plan, December 2026"}
+    ]
+  },
+  {
+    "source_id": "CUST-1005",
+    "name": "Darren Holt",
+    "email": "darren.holt@mailbox.example",
+    "tier": "pro",
+    "plan": "Pro (monthly, 1 seat)",
+    "status": "suspended",
+    "customer_since": "2025-02-11",
+    "tickets": [
+      {"source_id": "TKT-2009", "opened_at": "2026-12-10", "category": "abuse_or_policy_violation", "status": "resolved", "summary": "Account suspended after repeated abusive messages to support staff; written warning sent."}
+    ],
+    "invoices": [
+      {"source_id": "INV-3007", "issued_at": "2026-12-03", "amount": 29.00, "currency": "USD", "status": "paid", "description": "Pro plan, December 2026"}
+    ]
+  },
+  {
+    "source_id": "CUST-1006",
+    "name": "Alder & Pine Architects",
+    "email": "office@alderpine.example",
+    "tier": "team",
+    "plan": "Team (annual, 12 seats)",
+    "status": "active",
+    "customer_since": "2022-09-05",
+    "tickets": [
+      {"source_id": "TKT-2010", "opened_at": "2026-07-22", "category": "account_access", "status": "resolved", "summary": "Owner locked out after changing email; identity verified and access restored."}
+    ],
+    "invoices": [
+      {"source_id": "INV-3008", "issued_at": "2026-09-05", "amount": 2280.00, "currency": "USD", "status": "paid", "description": "Team plan, annual renewal 2026-2027"}
+    ]
+  }
+]

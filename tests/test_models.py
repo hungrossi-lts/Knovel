@@ -72,3 +72,13 @@ def test_settings_defaults_match_the_plan():
     settings = Settings.from_env()
     assert settings.effort == {"classify": "low", "gather": "medium", "report": "medium"}
     assert (settings.max_turns, settings.max_text_chars, settings.max_tokens) == (6, 8000, 16000)
+
+
+def test_submission_id_cannot_be_a_path():
+    import pytest
+    from pydantic import ValidationError
+
+    for bad in ("../outside", "a/b", "", ".", "x" * 65, "with space"):
+        with pytest.raises(ValidationError):
+            FeedbackSubmission(id=bad, text="hi", received_at=SUBMISSION.received_at)
+    assert FeedbackSubmission(id="sample-01_ok", text="hi", received_at=SUBMISSION.received_at)

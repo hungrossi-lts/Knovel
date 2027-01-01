@@ -1,0 +1,119 @@
+[
+  {
+    "source_id": "SOP-BUG_REPORT",
+    "category": "bug_report",
+    "title": "Handling bug reports",
+    "steps": [
+      "Confirm what the customer was doing, what they expected and what happened.",
+      "Check the customer's open tickets for the same problem before opening a new one.",
+      "Log the bug with engineering, including plan tier and any reproduction steps.",
+      "Tell the customer the ticket reference and the response time that applies to their tier."
+    ],
+    "escalation_triggers": [
+      "Data loss or a security concern: escalate to the on-call engineer immediately.",
+      "An enterprise customer is blocked from working: treat as critical.",
+      "The same bug is reported a third time by one customer."
+    ]
+  },
+  {
+    "source_id": "SOP-BILLING_ISSUE",
+    "category": "billing_issue",
+    "title": "Handling billing complaints",
+    "steps": [
+      "Look up the customer's recent invoices and confirm the charge in question.",
+      "Compare the invoice against the plan and seat count on the account.",
+      "If the charge is wrong, apply the refund policy; if it is correct, explain the charge.",
+      "Record the outcome on the ticket and confirm it to the customer in writing."
+    ],
+    "escalation_triggers": [
+      "A refund above the CS officer's approval limit: escalate to the billing team lead.",
+      "A second refund request within twelve months: escalate to the billing team lead.",
+      "A chargeback or legal threat: escalate to finance."
+    ]
+  },
+  {
+    "source_id": "SOP-FEATURE_REQUEST",
+    "category": "feature_request",
+    "title": "Handling feature requests",
+    "steps": [
+      "Thank the customer and restate the request to confirm it is understood.",
+      "Search existing requests and add the customer's vote if one matches.",
+      "Otherwise log a new request with the use case and the plan tier.",
+      "Do not promise a delivery date."
+    ],
+    "escalation_triggers": [
+      "An enterprise customer says the missing feature blocks renewal: notify their account manager."
+    ]
+  },
+  {
+    "source_id": "SOP-PRAISE",
+    "category": "praise",
+    "title": "Handling praise",
+    "steps": [
+      "Thank the customer.",
+      "Log the feedback against the feature or team mentioned.",
+      "No further action is needed unless the customer asked a question."
+    ],
+    "escalation_triggers": [
+      "The customer offers a testimonial or case study: pass to marketing with their consent."
+    ]
+  },
+  {
+    "source_id": "SOP-CHURN_RISK",
+    "category": "churn_risk",
+    "title": "Handling churn risk",
+    "steps": [
+      "Review the customer's recent tickets to understand what has gone wrong.",
+      "Acknowledge the specific problems; do not open with an offer.",
+      "Resolve or escalate the open issues first.",
+      "If the customer still intends to leave, apply the retention policy."
+    ],
+    "escalation_triggers": [
+      "An enterprise or team customer mentions cancelling: notify their account manager the same day.",
+      "Three or more tickets in the last ninety days: flag for a service review."
+    ]
+  },
+  {
+    "source_id": "SOP-ABUSE_OR_POLICY_VIOLATION",
+    "category": "abuse_or_policy_violation",
+    "title": "Handling abusive messages and policy violations",
+    "steps": [
+      "Do not reply in kind. Keep the response factual and brief.",
+      "Separate any genuine complaint in the message from the abuse and handle it on its merits.",
+      "Check the account for earlier warnings.",
+      "Apply the acceptable-use policy and record the incident on the account."
+    ],
+    "escalation_triggers": [
+      "A threat of violence or self-harm: escalate to the trust and safety lead immediately.",
+      "A second incident after a written warning: escalate to the trust and safety lead."
+    ]
+  },
+  {
+    "source_id": "SOP-ACCOUNT_ACCESS",
+    "category": "account_access",
+    "title": "Handling account access problems",
+    "steps": [
+      "Verify the requester's identity before discussing the account.",
+      "Check whether the account is suspended and why.",
+      "For lockouts, follow the account recovery policy.",
+      "Never change the account owner on the strength of an email alone."
+    ],
+    "escalation_triggers": [
+      "A suspected account takeover: escalate to security immediately.",
+      "A suspended account asks for reinstatement: escalate to the team that suspended it."
+    ]
+  },
+  {
+    "source_id": "SOP-OTHER",
+    "category": "other",
+    "title": "Handling uncategorised feedback",
+    "steps": [
+      "Read the feedback for any question or request that needs an answer.",
+      "If the message is too vague to act on, ask the customer one clarifying question.",
+      "Log the feedback so it can be re-categorised later."
+    ],
+    "escalation_triggers": [
+      "The message mentions legal action, the press or a regulator: escalate to the CS team lead."
+    ]
+  }
+]

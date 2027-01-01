@@ -54,3 +54,14 @@ def test_non_serialisable_values_do_not_break_saving(tmp_path):
     trace.event("tool_call", tool="x", output={"when": object()})
     trace.save(tmp_path)
     assert (tmp_path / "trace.jsonl").exists()
+
+
+def test_control_characters_are_made_visible_not_emitted(tmp_path):
+    out = io.StringIO()
+    trace = Trace("run-1", stream=out)
+    trace.event("tool_call", tool="x", output="ok\x1b[2J\x1b]0;owned\x07 done\u202e")
+    trace.save(tmp_path)
+    for text in (out.getvalue(), (tmp_path / "trace.txt").read_text(encoding="utf-8")):
+        assert "\x1b" not in text and "\x07" not in text and "\u202e" not in text
+        assert "\\x1b" in text
+    assert "ok" in out.getvalue() and "done" in out.getvalue()

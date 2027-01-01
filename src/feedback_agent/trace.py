@@ -24,7 +24,12 @@ def _format(event: dict[str, Any]) -> str:
         for key, value in event.items()
         if key not in {"seq", "at", "kind"} and value not in (None, "", [], {})
     )
-    return f"[{event['seq']:02d}] {event['kind']:<11} {details}".rstrip()
+    return _visible(f"[{event['seq']:02d}] {event['kind']:<11} {details}".rstrip())
+
+
+def _visible(text: str) -> str:
+    """Escape control and invisible characters so untrusted text cannot drive a terminal."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in text)
 
 
 class Trace:

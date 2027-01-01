@@ -71,8 +71,12 @@ class ReportStatus(StrEnum):
     rejected = "rejected"
 
 
+# The id becomes a directory name, so it must never be able to express a path.
+SUBMISSION_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+
+
 class FeedbackSubmission(BaseModel):
-    id: str
+    id: str = Field(pattern=SUBMISSION_ID_PATTERN)
     text: str
     customer_id: str | None = None
     email: str | None = None
