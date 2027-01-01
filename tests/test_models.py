@@ -93,3 +93,12 @@ def test_submission_identifiers_cannot_carry_free_text():
         with pytest.raises(ValidationError):
             FeedbackSubmission(**ok, **bad)
     assert FeedbackSubmission(**ok, customer_id="CUST-1001", email="ops@meridian-logistics.example")
+
+
+def test_the_model_is_never_asked_whether_an_action_needs_approval():
+    from feedback_agent.models import ReportDraft, SuggestedAction
+
+    assert "requires_approval" not in SuggestedAction.model_fields
+    assert (
+        "requires_approval" not in ReportDraft.model_json_schema()["$defs"]["SuggestedAction"]["properties"]
+    )

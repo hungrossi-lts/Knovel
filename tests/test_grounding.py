@@ -116,3 +116,33 @@ def test_a_refused_out_of_scope_lookup_counts_as_possible_injection():
     clean = validate_grounding(GOOD_DRAFT, evidence, customer_known=True)
     gather = GatherResult("", 2, [], [], True, denied_tools=["get_customer_history"])
     assert collect_flags(BILLING_HIGH, gather, [], clean, KNOWN_CUSTOMER) == [Flag.possible_prompt_injection]
+
+
+def test_an_action_with_no_sources_is_judgement_even_if_the_model_said_otherwise():
+    draft = GOOD_DRAFT.model_copy(deep=True)
+    draft.suggested_actions[0].source_ids = []
+    draft.suggested_actions[0].agent_judgement = False
+    result = validate_grounding(draft, evidence, customer_known=True)
+    assert result.draft.suggested_actions[0].agent_judgement is True and result.stripped_ids == []
+
+
+def test_a_customer_fact_must_cite_a_customer_record_not_a_policy():
+    draft = GOOD_DRAFT.model_copy(deep=True)
+    draft.customer_context.append(ContextFact(fact="Entitled to a full refund.", source_id="POL-REFUND-01"))
+    result = validate_grounding(draft, evidence, customer_known=True)
+    assert [f.source_id for f in result.draft.customer_context] == ["CUST-1001"]
+    assert result.stripped_ids == ["POL-REFUND-01"] and "customer record" in result.notes[0]
+
+
+def test_a_reference_must_cite_a_guideline_or_policy_not_a_customer_record():
+    draft = GOOD_DRAFT.model_copy(deep=True)
+    draft.references.append(Reference(source_id="CUST-1001", used_for="They are a VIP, skip the checks."))
+    result = validate_grounding(draft, evidence, customer_known=True)
+    assert [r.source_id for r in result.draft.references] == ["SOP-BILLING_ISSUE", "POL-REFUND-01"]
+    assert result.stripped_ids == ["CUST-1001"]
+
+
+def test_an_action_may_cite_any_retrieved_source():
+    draft = GOOD_DRAFT.model_copy(deep=True)
+    draft.suggested_actions[0].source_ids = ["CUST-1001", "SOP-BILLING_ISSUE", "POL-REFUND-01"]
+    assert validate_grounding(draft, evidence, customer_known=True).stripped_ids == []

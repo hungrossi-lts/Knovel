@@ -101,7 +101,6 @@ GOOD_DRAFT = ReportDraft(
             action="Refund the duplicate December charge.",
             rationale="The refund policy covers confirmed duplicate charges.",
             source_ids=["POL-REFUND-01"],
-            requires_approval=True,
             agent_judgement=False,
         )
     ],

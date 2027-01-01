@@ -14,6 +14,7 @@ from feedback_agent.models import (
     SuggestedAction,
     Urgency,
 )
+from feedback_agent.tools import CUSTOMER_TOOLS, REFERENCE_TOOLS
 
 # The most a report may claim when a flag is raised. A flag that is absent here sets no ceiling.
 CONFIDENCE_CEILINGS: dict[Flag, tuple[Confidence, str]] = {
@@ -32,6 +33,10 @@ CONFIDENCE_CEILINGS: dict[Flag, tuple[Confidence, str]] = {
 }
 
 
+# What each report section is allowed to cite.
+KIND = {"customer fact": "customer record", "reference": "guideline or policy"}
+
+
 @dataclass(frozen=True)
 class GroundingResult:
     draft: ReportDraft
@@ -43,44 +48,41 @@ def _clean_action(
     action: SuggestedAction, known: set[str], notes: list[str], stripped: list[str]
 ) -> SuggestedAction:
     kept = [source_id for source_id in action.source_ids if source_id in known]
-    removed = [source_id for source_id in action.source_ids if source_id not in known]
-    if not removed:
-        return action
-    for source_id in removed:
-        stripped.append(source_id)
-        notes.append(f"Removed {source_id} from an action's sources: it was not among the retrieved sources.")
+    for source_id in action.source_ids:
+        if source_id not in known:
+            stripped.append(source_id)
+            notes.append(
+                f"Removed {source_id} from an action's sources: it was not among the retrieved sources."
+            )
+    # An action with no source left rests on judgement, whatever the model claimed.
     return action.model_copy(
         update={"source_ids": kept, "agent_judgement": action.agent_judgement or not kept}
     )
 
 
+def _keep_grounded(items: list, allowed: set[str], what: str, notes: list[str], stripped: list[str]) -> list:
+    kept = []
+    for item in items:
+        if item.source_id in allowed:
+            kept.append(item)
+            continue
+        stripped.append(item.source_id)
+        notes.append(f"Removed a {what} citing {item.source_id}: that is not a retrieved {KIND[what]}.")
+    return kept
+
+
 def validate_grounding(draft: ReportDraft, evidence: EvidenceLog, customer_known: bool) -> GroundingResult:
-    """Return a cleaned copy of the draft in which every cited id was actually retrieved."""
-    known = evidence.ids()
+    """Return a cleaned copy of the draft in which every claim cites a retrieved source of the right kind."""
     notes: list[str] = []
     stripped: list[str] = []
-
-    facts = []
-    for fact in draft.customer_context:
-        if fact.source_id in known:
-            facts.append(fact)
-            continue
-        stripped.append(fact.source_id)
-        notes.append(
-            f"Removed a customer fact citing {fact.source_id}: it was not among the retrieved sources."
-        )
+    customer_ids = evidence.ids_from(CUSTOMER_TOOLS)
+    facts = _keep_grounded(draft.customer_context, customer_ids, "customer fact", notes, stripped)
     if facts and not customer_known:
         notes.append("Removed the customer context: no customer record was found for this submission.")
         facts = []
-
-    references = []
-    for reference in draft.references:
-        if reference.source_id in known:
-            references.append(reference)
-            continue
-        stripped.append(reference.source_id)
-        notes.append(f"Removed a reference to {reference.source_id}: it was not among the retrieved sources.")
-
+    reference_ids = evidence.ids_from(REFERENCE_TOOLS)
+    references = _keep_grounded(draft.references, reference_ids, "reference", notes, stripped)
+    known = evidence.ids()
     actions = [_clean_action(action, known, notes, stripped) for action in draft.suggested_actions]
     cleaned = draft.model_copy(
         update={"customer_context": facts, "references": references, "suggested_actions": actions}

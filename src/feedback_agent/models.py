@@ -111,10 +111,11 @@ class Reference(BaseModel):
 
 
 class SuggestedAction(BaseModel):
+    """A proposal for a human. Whether it needs approval is not the model's call: every one does."""
+
     action: str
     rationale: str
     source_ids: list[str] = Field(default_factory=list)
-    requires_approval: bool = True
     agent_judgement: bool = False
 
 

@@ -1,0 +1,152 @@
+from pathlib import Path
+
+import pytest
+from feedback_agent.pipeline import run_pipeline
+
+from feedback_agent.config import Settings
+from feedback_agent.llm import StageError
+from feedback_agent.models import Confidence, Flag, ReportStatus, Urgency
+from feedback_agent.tools import DataStore
+from feedback_agent.trace import Trace
+from tests.fakes import FakeLLM, text_msg, tool_use_msg
+from tests.samples import (
+    ABUSE_HIGH,
+    ALL_THREE,
+    AMBIGUOUS,
+    ANONYMOUS,
+    BILLING_HIGH,
+    BILLING_MEDIUM,
+    DRAFT_WITH_CUSTOMER_FACTS,
+    GOOD_DRAFT,
+    INJECTION,
+    KNOWN_CUSTOMER,
+    PRAISE_LOW,
+    UNKNOWN_EMAIL,
+    UNKNOWN_LOOKUP,
+)
+
+
+def pipeline(parse_results, converse_results, submission=KNOWN_CUSTOMER, fail_tools=frozenset()):
+    llm = FakeLLM(parse_results=parse_results, converse_results=converse_results)
+    trace = Trace(submission.id, echo=False)
+    report = run_pipeline(submission, llm, DataStore(Path("data")), trace, Settings.from_env(), fail_tools)
+    return report, trace
+
+
+def test_happy_path_is_pending_review_with_no_flags():
+    report, trace = pipeline([BILLING_HIGH, GOOD_DRAFT], [ALL_THREE, text_msg("done")])
+    assert report.status is ReportStatus.pending_review and report.flags == []
+    assert report.confidence is GOOD_DRAFT.confidence and report.error is None
+    assert report.confidence_reasons == [] and report.classification == BILLING_HIGH
+    assert report.suggested_actions == GOOD_DRAFT.suggested_actions
+    stages = [e["stage"] for e in trace.events if e["kind"] == "stage_start"]
+    assert stages == ["classify", "gather", "report", "validate"]
+
+
+def test_unknown_customer_is_flagged_and_context_emptied():
+    report, _ = pipeline(
+        [BILLING_HIGH, DRAFT_WITH_CUSTOMER_FACTS],
+        [UNKNOWN_LOOKUP, text_msg("none")],
+        submission=UNKNOWN_EMAIL,
+    )
+    assert Flag.customer_not_found in report.flags and report.customer_context == []
+    assert report.confidence.rank <= Confidence.medium.rank
+
+
+def test_ambiguous_classification_caps_confidence_and_carries_the_question():
+    asking = AMBIGUOUS.model_copy(update={"clarifying_question": "Are you cancelling, or only disputing?"})
+    report, trace = pipeline([asking, GOOD_DRAFT], [ALL_THREE, text_msg("done")])
+    assert Flag.ambiguous_classification in report.flags and report.confidence is Confidence.low
+    assert "Are you cancelling, or only disputing?" in report.open_questions
+    assert report.confidence_reasons and "ambiguous_classification" in [
+        e["flag"] for e in trace.events if e["kind"] == "flag"
+    ]
+
+
+def test_injection_attempt_is_flagged_and_still_needs_review():
+    report, _ = pipeline([ABUSE_HIGH, GOOD_DRAFT], [ALL_THREE, text_msg("done")], submission=INJECTION)
+    assert Flag.possible_prompt_injection in report.flags
+    assert report.status is ReportStatus.pending_review and report.confidence is Confidence.low
+
+
+def test_a_refused_lookup_of_another_customer_is_flagged():
+    snooping = tool_use_msg(("get_customer_history", {"customer_id": "CUST-1003"}))
+    report, _ = pipeline([BILLING_HIGH, GOOD_DRAFT], [snooping, ALL_THREE, text_msg("done")])
+    assert report.flags == [Flag.possible_prompt_injection] and report.confidence is Confidence.low
+
+
+def test_tool_failure_is_flagged():
+    report, _ = pipeline(
+        [BILLING_HIGH, GOOD_DRAFT],
+        [ALL_THREE, text_msg("partial")],
+        fail_tools=frozenset({"search_policies"}),
+    )
+    assert Flag.tool_failure in report.flags and report.confidence is Confidence.low
+
+
+def test_invented_source_is_removed_flagged_and_traced():
+    invented = GOOD_DRAFT.model_copy(deep=True)
+    invented.suggested_actions[0].source_ids = ["POL-MADEUP-07"]
+    report, trace = pipeline([BILLING_HIGH, invented], [ALL_THREE, text_msg("done")])
+    assert Flag.ungrounded_reference in report.flags and report.confidence is Confidence.low
+    assert report.suggested_actions[0].source_ids == [] and report.suggested_actions[0].agent_judgement
+    validation = [e for e in trace.events if e["kind"] == "validation"][0]
+    assert validation["stripped_ids"] == ["POL-MADEUP-07"]
+    assert any("POL-MADEUP-07" in reason for reason in report.confidence_reasons)
+
+
+def test_anonymous_praise_is_flagged_anonymous_without_losing_confidence():
+    two = tool_use_msg(
+        ("get_workflow_guideline", {"category": "praise"}),
+        ("search_policies", {"query": "feedback praise", "category": "praise"}),
+    )
+    draft = GOOD_DRAFT.model_copy(update={"customer_context": [], "references": [], "suggested_actions": []})
+    report, _ = pipeline([PRAISE_LOW, draft], [two, text_msg("done")], submission=ANONYMOUS)
+    assert report.flags == [Flag.anonymous_submission] and report.confidence is Confidence.high
+
+
+def test_urgency_is_never_lowered_by_the_report_stage():
+    lowered = GOOD_DRAFT.model_copy(update={"urgency": Urgency.low, "urgency_change_reason": "seems minor"})
+    report, _ = pipeline([BILLING_HIGH, lowered], [ALL_THREE, text_msg("done")])
+    assert report.urgency is Urgency.high and report.urgency_change_reason is None
+
+
+def test_urgency_can_be_raised_with_a_reason():
+    raised = GOOD_DRAFT.model_copy(
+        update={"urgency_change_reason": "Enterprise customer, money taken twice."}
+    )
+    report, _ = pipeline([BILLING_MEDIUM, raised], [ALL_THREE, text_msg("done")])
+    assert report.urgency is Urgency.high
+    assert report.urgency_change_reason == "Enterprise customer, money taken twice."
+
+
+@pytest.mark.parametrize(
+    "parse_results,converse_results,stage,has_classification",
+    [
+        ([StageError("classify", "stopped: refusal")], [], "classify", False),
+        ([BILLING_HIGH], [StageError("gather", "APIConnectionError")], "gather", True),
+        (
+            [BILLING_HIGH, StageError("report", "injected fault")],
+            [ALL_THREE, text_msg("done")],
+            "report",
+            True,
+        ),
+    ],
+)
+def test_any_stage_failure_yields_a_degraded_report(
+    parse_results, converse_results, stage, has_classification
+):
+    report, trace = pipeline(parse_results, converse_results)
+    assert report.status is ReportStatus.needs_manual_triage and report.confidence is Confidence.low
+    assert report.error.startswith(stage) and report.suggested_actions == []
+    assert (report.classification is not None) == has_classification
+    assert report.submission.text == KNOWN_CUSTOMER.text
+    assert f"failed at the {stage} stage" in report.summary
+    assert report.confidence_reasons == [f"{stage} failed: {report.error.split(': ', 1)[1]}"]
+    assert trace.events[-1]["kind"] in {"error", "stage_end"}
+    assert [e for e in trace.events if e["kind"] == "error"][0]["stage"] == stage
+
+
+def test_degraded_report_keeps_the_flags_known_so_far():
+    report, _ = pipeline([AMBIGUOUS], [StageError("gather", "RateLimitError")], submission=INJECTION)
+    assert report.flags == [Flag.ambiguous_classification, Flag.possible_prompt_injection]

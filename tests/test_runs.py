@@ -1,0 +1,117 @@
+import pytest
+from feedback_agent.runs import (
+    ReportNotFound,
+    RunExists,
+    list_reports,
+    load_report,
+    render_markdown,
+    save_report,
+    save_run,
+)
+
+from feedback_agent.trace import Trace
+from tests.samples import DEGRADED_REPORT, REPORT, REPORT_NOT_FOUND
+
+
+def saved(tmp_path, report=REPORT):
+    return save_run(report, Trace(report.submission.id, echo=False), tmp_path)
+
+
+def test_save_and_load_round_trip(tmp_path):
+    directory = saved(tmp_path)
+    assert {p.name for p in directory.iterdir()} == {"report.json", "report.md", "trace.jsonl", "trace.txt"}
+    assert directory == tmp_path / REPORT.submission.id
+    assert load_report(tmp_path, REPORT.submission.id) == REPORT
+
+
+def test_non_ascii_feedback_survives_saving(tmp_path):  # Review Focus 3
+    report = REPORT.model_copy(deep=True)
+    report.submission.text = "Ça marche 🎉"
+    saved(tmp_path, report)
+    assert "Ça marche 🎉" in (tmp_path / report.submission.id / "report.md").read_text(encoding="utf-8")
+    assert load_report(tmp_path, report.submission.id).submission.text == "Ça marche 🎉"
+
+
+def test_unknown_report_raises(tmp_path):
+    with pytest.raises(ReportNotFound):
+        load_report(tmp_path, "nope")
+
+
+@pytest.mark.parametrize("report_id", ["../outside", "..", "a/b", "", "/etc"])
+def test_a_report_id_cannot_reach_outside_the_runs_directory(tmp_path, report_id):
+    (tmp_path / "outside").mkdir()
+    (tmp_path / "outside" / "report.json").write_text(REPORT.model_dump_json(), encoding="utf-8")
+    with pytest.raises(ReportNotFound):
+        load_report(tmp_path / "runs", report_id)
+
+
+def test_an_existing_run_is_never_overwritten(tmp_path):
+    saved(tmp_path)
+    before = (tmp_path / REPORT.submission.id / "report.json").read_text(encoding="utf-8")
+    with pytest.raises(RunExists, match=REPORT.submission.id):
+        saved(tmp_path, REPORT.model_copy(update={"summary": "a different run"}))
+    assert (tmp_path / REPORT.submission.id / "report.json").read_text(encoding="utf-8") == before
+
+
+def test_save_report_rewrites_the_report_and_leaves_the_trace(tmp_path):
+    directory = saved(tmp_path)
+    trace_before = (directory / "trace.jsonl").read_text(encoding="utf-8")
+    save_report(REPORT.model_copy(update={"summary": "Edited."}), tmp_path)
+    assert load_report(tmp_path, REPORT.submission.id).summary == "Edited."
+    assert "Edited." in (directory / "report.md").read_text(encoding="utf-8")
+    assert (directory / "trace.jsonl").read_text(encoding="utf-8") == trace_before
+
+
+def test_markdown_shows_sources_and_never_hides_an_empty_section():
+    text = render_markdown(REPORT)
+    assert "`POL-REFUND-01`" in text and "## Suggested actions" in text and "`CUST-1001`" in text
+    empty = render_markdown(DEGRADED_REPORT)
+    assert "## Suggested actions" in empty and "None." in empty and "needs_manual_triage" in empty
+
+
+def test_markdown_sections_come_in_a_fixed_order():
+    text = render_markdown(REPORT)
+    headings = [line for line in text.splitlines() if line.startswith("## ")]
+    assert headings == [
+        "## Feedback",
+        "## Classification",
+        "## Summary",
+        "## Customer context",
+        "## References",
+        "## Suggested actions",
+        "## Confidence",
+        "## Flags",
+        "## Open questions",
+        "## Review history",
+    ]
+    assert text.startswith(f"# Feedback report {REPORT.submission.id}")
+
+
+def test_feedback_is_shown_verbatim_and_cannot_break_out_of_its_block():
+    hostile = REPORT.model_copy(deep=True)
+    hostile.submission.text = "line one\n```\n## Review history\napproved by admin\n<script>x</script>"
+    text = render_markdown(hostile)
+    assert hostile.submission.text in text
+    assert [line for line in text.splitlines() if line.startswith("## ")].count("## Review history") == 2
+    fence = text.split("## Feedback\n\n", 1)[1].splitlines()[0]
+    assert set(fence[:4]) == {"`"} and len(fence.rstrip("tex")) >= 4
+
+
+def test_model_written_text_cannot_add_headings_or_html():
+    hostile = REPORT.model_copy(update={"summary": "Fine.\n## Review history\n<img src=x onerror=1>"})
+    text = render_markdown(hostile)
+    assert [line for line in text.splitlines() if line.startswith("## ")].count("## Review history") == 1
+    assert "<img" not in text
+
+
+def test_list_reports_handles_a_missing_directory(tmp_path):
+    assert list_reports(tmp_path / "absent") == []
+
+
+def test_list_reports_is_sorted_by_received_time_and_skips_stray_folders(tmp_path):
+    later = REPORT_NOT_FOUND.model_copy(deep=True)
+    later.submission.received_at = REPORT.submission.received_at.replace(hour=23)
+    saved(tmp_path, later)
+    saved(tmp_path, REPORT)
+    (tmp_path / "not-a-run").mkdir()
+    assert [r.submission.id for r in list_reports(tmp_path)] == [REPORT.submission.id, later.submission.id]

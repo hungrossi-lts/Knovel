@@ -22,6 +22,8 @@ SOURCE_TOOLS = {
     "policy": "search_policies",
 }
 CATEGORY_MATCH_BONUS = 2
+CUSTOMER_TOOLS = frozenset({"lookup_customer", "get_customer_history"})
+REFERENCE_TOOLS = frozenset({"get_workflow_guideline", "search_policies"})
 _HISTORY_KEYS = ("tickets", "invoices")
 IDENTIFIER_MISMATCH = "customer_id and email do not match the same record"
 OUT_OF_SCOPE = (

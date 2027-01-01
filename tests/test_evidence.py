@@ -25,3 +25,12 @@ def test_prompt_block_is_json_in_insertion_order_without_duplicates():
 
 def test_empty_log_renders_an_empty_list():
     assert json.loads(EvidenceLog().as_prompt_block()) == []
+
+
+def test_ids_can_be_filtered_by_the_tool_that_retrieved_them():
+    log = EvidenceLog()
+    log.add("lookup_customer", [{"source_id": "CUST-1001"}])
+    log.add("get_customer_history", [{"source_id": "INV-3001"}])
+    log.add("search_policies", [{"source_id": "POL-REFUND-01"}])
+    assert log.ids_from({"lookup_customer", "get_customer_history"}) == {"CUST-1001", "INV-3001"}
+    assert log.ids_from({"search_policies"}) == {"POL-REFUND-01"}
