@@ -181,3 +181,11 @@ def test_control_and_direction_characters_never_reach_the_rendered_report():
     text = render_markdown(hostile)
     assert not any(ch in text for ch in ("\x1b", "\x07", "\r", "\u202e"))
     assert "\\x1b[2J" in text and "\\u202e" in text and "👩\u200d💻 Ça" in text
+
+
+def test_character_references_are_shown_literally_not_decoded():  # security review of cba6ba3
+    hostile = REPORT.model_copy(deep=True)
+    hostile.summary = "ok &#x202E;evil &#91;x&#93;(u) &#60;b&#62; &lt;i&gt; &amp; Alder & Pine, R&D; done"
+    text = render_markdown(hostile)
+    assert "&amp;#x202E;evil &amp;#91;x&amp;#93;(u) &amp;#60;b&amp;#62; &amp;lt;i&amp;gt; &amp;amp;" in text
+    assert "Alder & Pine, R&amp;D; done" in text

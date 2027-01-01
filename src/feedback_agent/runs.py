@@ -100,9 +100,14 @@ def list_reports(runs_dir: Path) -> list[FeedbackReport]:
 _MARKDOWN_ESCAPES = str.maketrans({"\\": "\\\\", "[": "\\[", "]": "\\]", "<": "&lt;", ">": "&gt;"})
 
 
+# An "&" that starts a character reference (&#x202E; &#91; &lt;) would be decoded by a markdown
+# renderer into the very character this module escapes, so only those ampersands are escaped.
+_CHARACTER_REFERENCE = re.compile(r"&(?=#\d+;|#[xX][0-9a-fA-F]+;|[A-Za-z][A-Za-z0-9]*;)")
+
+
 def _inline(text: str) -> str:
     """Free text on one line, rendered literally. Bare URLs are broken so they do not autolink."""
-    line = " ".join(text.split()).translate(_MARKDOWN_ESCAPES)
+    line = _CHARACTER_REFERENCE.sub("&amp;", " ".join(text.split())).translate(_MARKDOWN_ESCAPES)
     line = line.replace("://", ":\\/\\/").replace("www.", "www\\.")
     return "\\" + line if line.startswith("#") else line
 
