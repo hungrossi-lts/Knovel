@@ -490,9 +490,11 @@ run, and committed beside it (`samples/eval-full-run2`). No prompt or label was
 changed in response to either run.
 
 Both diagrams were then revised: the second gained a
-row for the run record (AI calls, lookups, checks and flags, run summary) and
-carries the live scores; the first gained a bottom row with a run-record box and
-an evaluation box.
+row for the run record (AI calls, lookups, checks and flags, run summary); the
+first gained a bottom row with a run-record box and an evaluation box. The
+scores were later taken off both pictures and out of the README, because the
+data behind them is mock; they remain in the committed eval output. The README
+now opens with the architecture.
 
 A third diagram (`docs/system-parts.svg`, under Architecture in the README)
 replaced the earlier flowchart there. It shows the same steps top to bottom and
