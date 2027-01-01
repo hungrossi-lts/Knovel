@@ -110,6 +110,12 @@ def _add_eval_command(commands: Any) -> None:
         "--full", action="store_true", help="Run the whole pipeline, not only classification."
     )
     evaluate.add_argument("--data-dir", type=Path, default=None, help="Mock data folder (default: data).")
+    evaluate.add_argument(
+        "--out", type=Path, default=None, help="Folder for results.jsonl and, with --full, each item's run."
+    )
+    evaluate.add_argument(
+        "--compare", type=Path, default=None, help="An earlier results.jsonl: print what changed against it."
+    )
 
 
 def _settings(args: argparse.Namespace) -> Settings:

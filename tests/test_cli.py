@@ -158,3 +158,10 @@ def test_error_messages_cannot_carry_terminal_escapes(tmp_path, capsys):
     assert main(["run", "--file", str(tmp_path / "a\x1b[2Jb.json"), "--runs-dir", str(tmp_path / "r")]) == 2
     err = capsys.readouterr().err
     assert "\x1b" not in err and err.startswith("error: ")
+
+
+def test_eval_command_accepts_an_output_folder_and_a_results_file_to_compare(tmp_path):
+    from feedback_agent.cli import _build_parser
+
+    args = _build_parser().parse_args(["eval", "--out", str(tmp_path), "--compare", "earlier.jsonl"])
+    assert args.out == tmp_path and str(args.compare) == "earlier.jsonl"
