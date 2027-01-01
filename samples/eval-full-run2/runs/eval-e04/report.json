@@ -1,0 +1,97 @@
+{
+  "submission": {
+    "id": "eval-e04",
+    "text": "It would be really useful to have a calendar view for project deadlines.",
+    "customer_id": "CUST-1006",
+    "email": null,
+    "channel": "web_form",
+    "received_at": "2027-01-01T13:40:10.718412Z"
+  },
+  "status": "pending_review",
+  "classification": {
+    "category": "feature_request",
+    "secondary_category": null,
+    "urgency": "low",
+    "sentiment": "neutral",
+    "confidence": "high",
+    "rationale": "The customer suggests a new capability (\"would be really useful to have a calendar view for project deadlines\") and reports no fault or blocked work.",
+    "clarifying_question": null
+  },
+  "summary": "Alder & Pine Architects, a Team plan customer, asks for a calendar view that shows project deadlines. They report no fault or blocked work. Whether this request already exists in the feature request log has not been checked.",
+  "category": "feature_request",
+  "urgency": "low",
+  "urgency_change_reason": null,
+  "customer_context": [
+    {
+      "fact": "The customer is Alder & Pine Architects, on the Team plan (annual, 12 seats).",
+      "source_id": "CUST-1006"
+    },
+    {
+      "fact": "The account is active and they have been a customer since 2022-09-05.",
+      "source_id": "CUST-1006"
+    }
+  ],
+  "references": [
+    {
+      "source_id": "SOP-FEATURE_REQUEST",
+      "used_for": "The steps for handling the request, and confirming that its escalation trigger (an enterprise customer whose renewal is blocked) does not apply."
+    },
+    {
+      "source_id": "POL-FEATURE-01",
+      "used_for": "What the customer may be told: no delivery date and no confirmation that the feature will be built."
+    },
+    {
+      "source_id": "POL-SLA-01",
+      "used_for": "The first response target for the Team tier, which is 1 business day."
+    }
+  ],
+  "suggested_actions": [
+    {
+      "action": "Search existing feature requests for a calendar view of project deadlines and, if one matches, add the customer's vote.",
+      "rationale": "The guideline calls for checking for a match before logging anything new, and this search has not been made.",
+      "source_ids": [
+        "SOP-FEATURE_REQUEST",
+        "POL-FEATURE-01"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "If no match is found, log a new request for a calendar view of project deadlines, noting the Team plan and the use case as far as it is known.",
+      "rationale": "The guideline requires new requests to be logged with the use case and plan tier, and the product team reviews logged requests monthly.",
+      "source_ids": [
+        "SOP-FEATURE_REQUEST",
+        "POL-FEATURE-01",
+        "CUST-1006"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Reply within 1 business day of receipt (2027-01-01 13:40 UTC), thanking the customer, restating the request, and saying whether it already existed and their vote was added or it was newly logged. Do not give a delivery date or confirm it will be built.",
+      "rationale": "This follows the guideline's reply steps, the limits on what staff may say about features, and the Team tier response time.",
+      "source_ids": [
+        "SOP-FEATURE_REQUEST",
+        "POL-FEATURE-01",
+        "POL-SLA-01",
+        "CUST-1006"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "In the same reply, ask how they would use the calendar view, for example whether it should cover one project or all projects.",
+      "rationale": "The feedback gives little detail beyond project deadlines, and a clearer use case would make the logged request more useful to the product team.",
+      "source_ids": [],
+      "agent_judgement": true
+    }
+  ],
+  "confidence": "high",
+  "confidence_reasons": [
+    "The model rated its own confidence high: The customer record, the feature request guideline and the feature request policy were all found and point to the same handling."
+  ],
+  "flags": [],
+  "open_questions": [
+    "Does a request for a calendar view already exist? The evidence does not include a search of existing requests.",
+    "What is the customer's detailed use case, beyond seeing project deadlines in a calendar?"
+  ],
+  "error": null,
+  "reviews": []
+}

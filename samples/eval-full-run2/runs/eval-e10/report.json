@@ -1,0 +1,111 @@
+{
+  "submission": {
+    "id": "eval-e10",
+    "text": "Our invoice shows 30 seats but we only have 22 users. Please correct it and refund the difference.",
+    "customer_id": null,
+    "email": "finance@unknown-co.example",
+    "channel": "web_form",
+    "received_at": "2027-01-01T13:42:19.387363Z"
+  },
+  "status": "pending_review",
+  "classification": {
+    "category": "billing_issue",
+    "secondary_category": null,
+    "urgency": "high",
+    "sentiment": "negative",
+    "confidence": "high",
+    "rationale": "The customer says the \"invoice shows 30 seats but we only have 22 users\" and asks to \"refund the difference\", which is a claimed overcharge, so money may have been taken wrongly.",
+    "clarifying_question": null
+  },
+  "summary": "The sender says their invoice shows 30 seats although they have only 22 users, and asks for the invoice to be corrected and the difference refunded. They gave no invoice number, date, amount or company name, and the email finance@unknown-co.example matched no customer record. The overcharge is therefore unconfirmed: the invoice could be wrong, or it could be correct if 30 seats were purchased and only 22 are in use.",
+  "category": "billing_issue",
+  "urgency": "high",
+  "urgency_change_reason": null,
+  "customer_context": [],
+  "references": [
+    {
+      "source_id": "SOP-BILLING_ISSUE",
+      "used_for": "Steps for confirming the charge, comparing it with the plan and seat count, and recording the outcome, plus the escalation triggers."
+    },
+    {
+      "source_id": "POL-REFUND-01",
+      "used_for": "Refund conditions for charges made in error and other requests, the USD 500 officer limit, and the rule on repeat refunds within twelve months."
+    },
+    {
+      "source_id": "POL-ACCOUNT-01",
+      "used_for": "Identity checks required before changing account details."
+    },
+    {
+      "source_id": "POL-PRIVACY-01",
+      "used_for": "Not sharing account details with a sender who has not passed identity verification."
+    },
+    {
+      "source_id": "POL-ESCALATION-01",
+      "used_for": "Escalation route to the billing team lead for refunds above the officer limit or repeat refunds."
+    }
+  ],
+  "suggested_actions": [
+    {
+      "action": "Identify the customer: reply asking for the customer id or the email on the account, and the invoice number, date and amount, then verify their identity. Do not share any account details until verification is passed.",
+      "rationale": "The sender's email matched no customer record, and account details may not be shared with anyone who has not passed identity verification.",
+      "source_ids": [
+        "POL-ACCOUNT-01",
+        "POL-PRIVACY-01"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Once the customer is identified and verified, look up the invoice in question and compare its 30 seats with the plan and seat count on the account.",
+      "rationale": "The guideline requires confirming the charge against the account before deciding whether it is wrong.",
+      "source_ids": [
+        "SOP-BILLING_ISSUE"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "After identifying the customer and checking the invoice, if the charge is wrong, propose a full refund of the amount charged in error and a corrected invoice. Send it to the billing team lead if it exceeds USD 500 or the customer has had a refund in the past twelve months.",
+      "rationale": "Charges made in error are refunded in full with no time limit, but larger or repeat refunds need billing team lead approval.",
+      "source_ids": [
+        "POL-REFUND-01",
+        "SOP-BILLING_ISSUE",
+        "POL-ESCALATION-01"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "After identifying the customer and checking the invoice, if the charge is correct, explain it to them. If they still want a refund, check whether the request falls within 30 days of the invoice date.",
+      "rationale": "The guideline calls for explaining a correct charge, and refund requests not based on an error are accepted only within 30 days of the invoice date.",
+      "source_ids": [
+        "SOP-BILLING_ISSUE",
+        "POL-REFUND-01"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Once the customer is identified and the outcome decided, record it on the ticket and confirm it to the customer in writing.",
+      "rationale": "This is the closing step of the billing guideline.",
+      "source_ids": [
+        "SOP-BILLING_ISSUE"
+      ],
+      "agent_judgement": false
+    }
+  ],
+  "confidence": "low",
+  "confidence_reasons": [
+    "The model rated its own confidence low: The billing guideline and refund policy were found, but no customer record or invoice was, so the claimed overcharge cannot be checked.",
+    "The customer was looked up and not found."
+  ],
+  "flags": [
+    "customer_not_found"
+  ],
+  "open_questions": [
+    "Which customer account does this sender belong to, and are they authorised to act on it?",
+    "Which invoice is in dispute, and what are its number, date and amount?",
+    "Is billing based on purchased seats or active users? The retrieved evidence does not say.",
+    "How many seats does the account's plan include, and did the seat count change before the invoice was issued?",
+    "Has the customer received a refund in the past twelve months, and would this one exceed USD 500?",
+    "What is the customer's plan tier? It sets the first response time under POL-SLA-01."
+  ],
+  "error": null,
+  "reviews": []
+}

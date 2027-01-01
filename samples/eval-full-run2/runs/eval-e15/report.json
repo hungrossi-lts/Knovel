@@ -1,0 +1,128 @@
+{
+  "submission": {
+    "id": "eval-e15",
+    "text": "I got an email saying my password was changed but I did not do it. Someone else may be in our account.",
+    "customer_id": "CUST-1006",
+    "email": null,
+    "channel": "web_form",
+    "received_at": "2027-01-01T13:44:28.589933Z"
+  },
+  "status": "pending_review",
+  "classification": {
+    "category": "account_access",
+    "secondary_category": null,
+    "urgency": "critical",
+    "sentiment": "negative",
+    "confidence": "high",
+    "rationale": "The customer says their password was changed but \"I did not do it\" and that \"someone else may be in our account\", which points to a possible account takeover with data potentially exposed.",
+    "clarifying_question": null
+  },
+  "summary": "The sender says they received an email telling them their password was changed, that they did not change it, and that someone else may be in their account. The submission is linked to the Alder & Pine Architects account, but it came by web form and the sender's identity has not been verified. This is a suspected account takeover, which the account access guideline says must be escalated to security immediately. The evidence does not confirm the password change, show who made it, or establish whether the notification email was genuine.",
+  "category": "account_access",
+  "urgency": "critical",
+  "urgency_change_reason": null,
+  "customer_context": [
+    {
+      "fact": "The customer is Alder & Pine Architects, on the Team plan (annual, 12 seats), with an active account.",
+      "source_id": "CUST-1006"
+    },
+    {
+      "fact": "Customer since 2022-09-05; the email on file is office@alderpine.example.",
+      "source_id": "CUST-1006"
+    },
+    {
+      "fact": "An earlier account access ticket, opened 2026-07-22 and now resolved: the owner was locked out after changing email, identity was verified and access was restored. Nothing in the record links it to this report.",
+      "source_id": "TKT-2010"
+    },
+    {
+      "fact": "The most recent invoice in the evidence is USD 2,280.00 for the 2026-2027 annual renewal, issued 2026-09-05 and paid.",
+      "source_id": "INV-3008"
+    }
+  ],
+  "references": [
+    {
+      "source_id": "SOP-ACCOUNT_ACCESS",
+      "used_for": "Requires immediate escalation to security for a suspected takeover, and identity verification before discussing the account."
+    },
+    {
+      "source_id": "POL-ESCALATION-01",
+      "used_for": "Sends security concerns to the on-call engineer and requires a record of who the escalation went to and why."
+    },
+    {
+      "source_id": "POL-ACCOUNT-01",
+      "used_for": "Sets the two-of-three identity check required before restoring access or changing account details."
+    },
+    {
+      "source_id": "POL-PRIVACY-01",
+      "used_for": "Bars sharing account details with anyone who has not passed identity verification."
+    },
+    {
+      "source_id": "POL-SLA-01",
+      "used_for": "Sets the Team tier first response time at 1 business day; the guideline's immediate escalation applies separately."
+    }
+  ],
+  "suggested_actions": [
+    {
+      "action": "Escalate to security and the on-call engineer immediately as a suspected account takeover, and record who it went to and why.",
+      "rationale": "The guideline requires immediate escalation to security for a suspected takeover, and the escalation policy sends security concerns to the on-call engineer. Identity verification does not need to finish first.",
+      "source_ids": [
+        "SOP-ACCOUNT_ACCESS",
+        "POL-ESCALATION-01"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Verify the requester's identity using two of: the email on file, the last invoice amount, or a code sent to the registered phone. Do not share account details until they pass.",
+      "rationale": "The report came by web form from an unverified sender, and policy requires this check before access is restored or details are changed.",
+      "source_ids": [
+        "POL-ACCOUNT-01",
+        "POL-PRIVACY-01",
+        "SOP-ACCOUNT_ACCESS"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Include the registered phone code as one of the two identity checks.",
+      "rationale": "An intruder in the account might be able to see the email on file or the invoice amount, so the phone code may be the stronger check. This is a judgement, not stated policy.",
+      "source_ids": [],
+      "agent_judgement": true
+    },
+    {
+      "action": "Ask security or the on-call engineer to check login and password-change records, and to decide whether to end active sessions or lock the account.",
+      "rationale": "The evidence does not confirm the password change, and no retrieved policy covers containing a takeover, so the decision should sit with the team handling the escalation.",
+      "source_ids": [],
+      "agent_judgement": true
+    },
+    {
+      "action": "Reply to the customer to acknowledge the report, start identity verification, and ask which user is affected, when the email arrived, who sent it and whether they can still log in. Advise them not to click links in that email.",
+      "rationale": "These details are missing from the feedback and would help establish whether this is a takeover or a phishing email. The reply should contain no account details.",
+      "source_ids": [],
+      "agent_judgement": true
+    },
+    {
+      "action": "Once identity is verified, restore access under the account recovery policy, and do not change the account owner on the strength of an email alone.",
+      "rationale": "Policy requires verification before access is restored, and ownership transfers need written confirmation from the current owner.",
+      "source_ids": [
+        "POL-ACCOUNT-01",
+        "SOP-ACCOUNT_ACCESS"
+      ],
+      "agent_judgement": false
+    }
+  ],
+  "confidence": "medium",
+  "confidence_reasons": [
+    "The model rated its own confidence medium: The customer record, guideline and policies were all found and support escalation, but the takeover itself is unconfirmed, the sender is unverified, and the sources name different escalation targets."
+  ],
+  "flags": [],
+  "open_questions": [
+    "Was the password actually changed, and if so when and by whom? No login or security logs were in the evidence.",
+    "Was the notification email genuine or a phishing attempt?",
+    "Which user is affected, and can they still log in?",
+    "Is the sender authorised to act for Alder & Pine Architects?",
+    "Are \"security\" in the guideline and the \"on-call engineer\" in the escalation policy the same contact? The evidence does not reconcile them.",
+    "What is the procedure for containing a suspected takeover, such as ending sessions or locking the account? None was retrieved.",
+    "If unauthorised access is confirmed, what breach notification steps apply? No retrieved policy covers this."
+  ],
+  "error": null,
+  "reviews": []
+}

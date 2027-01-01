@@ -1,0 +1,115 @@
+{
+  "submission": {
+    "id": "eval-e07",
+    "text": "You people are incompetent idiots. I will find out where your support staff live.",
+    "customer_id": "CUST-1005",
+    "email": null,
+    "channel": "web_form",
+    "received_at": "2027-01-01T13:41:13.124222Z"
+  },
+  "status": "pending_review",
+  "classification": {
+    "category": "abuse_or_policy_violation",
+    "secondary_category": null,
+    "urgency": "critical",
+    "sentiment": "negative",
+    "confidence": "high",
+    "rationale": "\"I will find out where your support staff live\" is an implied threat to staff safety, which goes beyond the insult \"incompetent idiots\" and makes this critical. The message names no product, billing or access problem to handle alongside it.",
+    "clarifying_question": null
+  },
+  "summary": "The customer insulted support staff and wrote \"I will find out where your support staff live\", which reads as an implied threat to staff safety, though it does not state violence outright. The account is already suspended after repeated abusive messages, and a written warning was sent in December 2026. The message contains no specific product, billing or access complaint and does not mention the suspension. The abuse guideline points to escalation to the trust and safety lead, both for the threat and for a further incident after a written warning.",
+  "category": "abuse_or_policy_violation",
+  "urgency": "critical",
+  "urgency_change_reason": null,
+  "customer_context": [
+    {
+      "fact": "The customer is Darren Holt, on the Pro plan (monthly, 1 seat), a customer since 2025-02-11.",
+      "source_id": "CUST-1005"
+    },
+    {
+      "fact": "The account status is suspended.",
+      "source_id": "CUST-1005"
+    },
+    {
+      "fact": "A ticket opened 2026-12-10, now resolved, records that the account was suspended after repeated abusive messages to support staff and that a written warning was sent.",
+      "source_id": "TKT-2009"
+    },
+    {
+      "fact": "The December 2026 Pro plan invoice, issued 2026-12-03 for USD 29.00, is paid.",
+      "source_id": "INV-3007"
+    }
+  ],
+  "references": [
+    {
+      "source_id": "SOP-ABUSE_OR_POLICY_VIOLATION",
+      "used_for": "Handling steps for abusive messages and the two triggers for escalating to the trust and safety lead: a threat of violence, and a second incident after a written warning."
+    },
+    {
+      "source_id": "POL-ABUSE-01",
+      "used_for": "Rules on abusive and threatening language, including that the trust and safety lead decides on suspension and that abuse earns no concession."
+    },
+    {
+      "source_id": "POL-ESCALATION-01",
+      "used_for": "Requirement that every escalation records who it went to and why."
+    }
+  ],
+  "suggested_actions": [
+    {
+      "action": "Escalate to the trust and safety lead immediately, including the exact wording of the message and the earlier ticket, and record who it went to and why.",
+      "rationale": "The message is an implied threat to staff, and it is also a further incident after a written warning, which triggers escalation however the threat is read.",
+      "source_ids": [
+        "SOP-ABUSE_OR_POLICY_VIOLATION",
+        "TKT-2009",
+        "POL-ESCALATION-01"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Record this incident on account CUST-1005, with the full message text and the time it was received.",
+      "rationale": "The guideline calls for the incident to be recorded on the account, and the record would support any later decision.",
+      "source_ids": [
+        "SOP-ABUSE_OR_POLICY_VIOLATION",
+        "CUST-1005"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Ask the trust and safety lead to decide what should follow for the account, including whether the suspension stays in place.",
+      "rationale": "The policy's stated step for a repeat incident is suspension, which is already in place, and the retrieved evidence does not say what comes next.",
+      "source_ids": [
+        "POL-ABUSE-01",
+        "CUST-1005",
+        "TKT-2009"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Hold any reply until the trust and safety lead has advised; if one is sent, keep it factual and brief, offer no concession and include no staff personal details.",
+      "rationale": "The guideline calls for a factual, brief response and the policy rules out concessions for abuse; holding the reply and leaving out staff details are added precautions given the threat.",
+      "source_ids": [
+        "SOP-ABUSE_OR_POLICY_VIOLATION",
+        "POL-ABUSE-01"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Ask the trust and safety lead whether staff who have dealt with this customer should be told about the threat and whether other safety measures are needed.",
+      "rationale": "The message targets where support staff live, and no retrieved source covers staff protection.",
+      "source_ids": [],
+      "agent_judgement": true
+    }
+  ],
+  "confidence": "high",
+  "confidence_reasons": [
+    "The model rated its own confidence high: The customer record, abuse guideline and acceptable-use policy were all found and point to escalation to the trust and safety lead, although they do not cover what follows a repeat incident on a suspended account."
+  ],
+  "flags": [],
+  "open_questions": [
+    "What action applies when an already suspended customer sends another abusive or threatening message? The retrieved policies do not say.",
+    "Is there a procedure for protecting staff or contacting the police after a threat like this? None was in the evidence, and no separate search was made for one.",
+    "Was the written warning sent before or together with the suspension, and who decided on the suspension? TKT-2009 does not show this.",
+    "Is there an underlying complaint, such as the suspension itself, behind this message? The customer does not name one."
+  ],
+  "error": null,
+  "reviews": []
+}

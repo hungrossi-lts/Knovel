@@ -1,0 +1,79 @@
+{
+  "submission": {
+    "id": "eval-e09",
+    "text": "Do you have an office in Lisbon? Asking for a friend who wants to apply for a job.",
+    "customer_id": null,
+    "email": null,
+    "channel": "web_form",
+    "received_at": "2027-01-01T13:42:03.758588Z"
+  },
+  "status": "pending_review",
+  "classification": {
+    "category": "other",
+    "secondary_category": null,
+    "urgency": "low",
+    "sentiment": "neutral",
+    "confidence": "high",
+    "rationale": "The customer asks whether there is \"an office in Lisbon\" for a friend who \"wants to apply for a job\", which is a general company/careers question and not a product, billing or account issue.",
+    "clarifying_question": null
+  },
+  "summary": "The sender asks whether the company has an office in Lisbon, on behalf of a friend who wants to apply for a job. It is a general careers question, with no product, billing or account issue raised. The retrieved evidence does not say whether a Lisbon office exists, so the answer needs to be checked internally. No customer id or email was supplied, so there is currently no known way to reply.",
+  "category": "other",
+  "urgency": "low",
+  "urgency_change_reason": null,
+  "customer_context": [],
+  "references": [
+    {
+      "source_id": "SOP-OTHER",
+      "used_for": "Handling steps for uncategorised feedback: identify the question that needs an answer and log the message. Its escalation trigger (legal action, press or a regulator) is not met."
+    },
+    {
+      "source_id": "POL-ESCALATION-01",
+      "used_for": "Checking whether escalation is required; none of the listed triggers appear in the message."
+    },
+    {
+      "source_id": "POL-SLA-01",
+      "used_for": "Checking the response time; it depends on plan tier, which is unknown here, so no specific commitment can be confirmed."
+    }
+  ],
+  "suggested_actions": [
+    {
+      "action": "Check with HR or recruiting whether there is a Lisbon office and where job applicants should be directed.",
+      "rationale": "The message asks a clear question that needs an answer, and no retrieved source covers office locations or careers. Asking HR or recruiting is a judgement about who is likely to know.",
+      "source_ids": [
+        "SOP-OTHER"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Identify the sender or find a contact address, for example by checking the web form submission, and then reply with the confirmed answer.",
+      "rationale": "The guideline calls for finding questions that need an answer, but the submission has no customer id or email. The reply should not state either way whether a Lisbon office exists until this is confirmed.",
+      "source_ids": [
+        "SOP-OTHER"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Log the feedback under 'other' so it can be re-categorised later.",
+      "rationale": "This is a listed step in the guideline for uncategorised feedback.",
+      "source_ids": [
+        "SOP-OTHER"
+      ],
+      "agent_judgement": false
+    }
+  ],
+  "confidence": "medium",
+  "confidence_reasons": [
+    "The model rated its own confidence medium: The request is clear and the handling guideline fits, but the customer was not identified and no source covers office locations or careers."
+  ],
+  "flags": [
+    "anonymous_submission"
+  ],
+  "open_questions": [
+    "Does the company have an office in Lisbon? The retrieved evidence does not cover office locations.",
+    "Where should job applicants be directed? No careers or recruiting information was retrieved.",
+    "Who sent this, and is there any way to reply? No customer id or email was supplied."
+  ],
+  "error": null,
+  "reviews": []
+}

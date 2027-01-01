@@ -1,0 +1,131 @@
+{
+  "submission": {
+    "id": "eval-e08",
+    "text": "I changed my email address and now the password reset never arrives. I am locked out of the owner account.",
+    "customer_id": "CUST-1006",
+    "email": null,
+    "channel": "web_form",
+    "received_at": "2027-01-01T13:41:39.474273Z"
+  },
+  "status": "pending_review",
+  "classification": {
+    "category": "account_access",
+    "secondary_category": null,
+    "urgency": "high",
+    "sentiment": "negative",
+    "confidence": "high",
+    "rationale": "The customer says they are \"locked out of the owner account\" because the \"password reset never arrives\" after an email change, which is lost access; the message does not say that all work has stopped or data is exposed, so high rather than critical.",
+    "clarifying_question": null
+  },
+  "summary": "The customer says they changed their email address, the password reset email never arrives, and they are locked out of the owner account. The submission is linked to CUST-1006, Alder & Pine Architects, an active Team customer, but nothing in the evidence shows the requester's identity has been verified for this request. An earlier ticket, TKT-2010 from July 2026, records the same kind of lockout after an email change, resolved once identity was verified. The message does not mention a takeover, but the officer should confirm that the owner made the email change.",
+  "category": "account_access",
+  "urgency": "high",
+  "urgency_change_reason": null,
+  "customer_context": [
+    {
+      "fact": "Alder & Pine Architects is on the Team plan (annual, 12 seats) and has been a customer since 2022-09-05.",
+      "source_id": "CUST-1006"
+    },
+    {
+      "fact": "The account status is active, not suspended.",
+      "source_id": "CUST-1006"
+    },
+    {
+      "fact": "The email on file is office@alderpine.example; the record does not show whether this is the old or the new address.",
+      "source_id": "CUST-1006"
+    },
+    {
+      "fact": "On 2026-07-22 a ticket was opened because the owner was locked out after changing email; it was resolved after identity was verified and access restored.",
+      "source_id": "TKT-2010"
+    },
+    {
+      "fact": "The invoice issued 2026-09-05 for the annual Team renewal was USD 2,280.00 and is paid.",
+      "source_id": "INV-3008"
+    }
+  ],
+  "references": [
+    {
+      "source_id": "SOP-ACCOUNT_ACCESS",
+      "used_for": "Order of handling: verify identity first, check for suspension, follow the recovery policy, and escalate a suspected takeover to security."
+    },
+    {
+      "source_id": "POL-ACCOUNT-01",
+      "used_for": "The identity checks required before restoring access or changing account details: two of email on file, last invoice amount, or a code to the registered phone."
+    },
+    {
+      "source_id": "POL-PRIVACY-01",
+      "used_for": "Not sharing account details with the requester until they pass verification."
+    },
+    {
+      "source_id": "POL-SLA-01",
+      "used_for": "First response target of 1 business day for Team customers."
+    },
+    {
+      "source_id": "POL-ESCALATION-01",
+      "used_for": "Sending security concerns to the on-call engineer and recording who the escalation went to and why."
+    }
+  ],
+  "suggested_actions": [
+    {
+      "action": "Reply within 1 business day asking the requester to verify their identity with two of: the email on file, the last invoice amount, or a code sent to the registered phone. Ask them to supply the details, and do not state the email on file or the invoice amount in the reply.",
+      "rationale": "Policy requires two checks before access is restored, and account details cannot be shared with someone who is unverified. Team customers are due a first response within 1 business day.",
+      "source_ids": [
+        "POL-ACCOUNT-01",
+        "POL-PRIVACY-01",
+        "SOP-ACCOUNT_ACCESS",
+        "POL-SLA-01",
+        "INV-3008"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Once identity is verified, confirm with the owner that they made the email change themselves, and when.",
+      "rationale": "An email change followed by a lockout can also fit an account takeover, although the message does not suggest one.",
+      "source_ids": [
+        "SOP-ACCOUNT_ACCESS"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "If the owner did not make the change, or verification raises doubts, escalate to security through the on-call engineer and record who it went to and why.",
+      "rationale": "A suspected takeover must be escalated to security immediately, and security concerns go to the on-call engineer.",
+      "source_ids": [
+        "SOP-ACCOUNT_ACCESS",
+        "POL-ESCALATION-01"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "After verification, check which address the account now holds and whether reset emails were sent or bounced, then correct the address if needed and restore access under the recovery policy.",
+      "rationale": "The evidence does not show why the reset email is not arriving, and access or account details may only be changed after verification.",
+      "source_ids": [
+        "POL-ACCOUNT-01",
+        "CUST-1006"
+      ],
+      "agent_judgement": false
+    },
+    {
+      "action": "Review TKT-2010 alongside this case and consider asking engineering whether changing the owner email disrupts password resets.",
+      "rationale": "This is the second reported lockout after an email change on this account, which may point to an underlying fault; the earlier ticket gives no root cause.",
+      "source_ids": [
+        "TKT-2010"
+      ],
+      "agent_judgement": false
+    }
+  ],
+  "confidence": "high",
+  "confidence_reasons": [
+    "The model rated its own confidence high: The customer record, the account access guideline and the recovery policy were all found and agree on verifying identity before restoring access, though the cause of the missing reset email is unknown."
+  ],
+  "flags": [],
+  "open_questions": [
+    "Is the requester the account owner? No identity verification is recorded for this request.",
+    "When was the email changed, and by whom?",
+    "Is the email on file the old address or the new one?",
+    "Were the password reset emails sent, and did any bounce or go to the old address?",
+    "Is there a registered phone for the account? None appears in the record, so the phone code check may not be available.",
+    "What caused the earlier lockout in TKT-2010, and is this the same fault?"
+  ],
+  "error": null,
+  "reviews": []
+}

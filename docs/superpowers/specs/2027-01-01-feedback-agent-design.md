@@ -486,6 +486,16 @@ table for dollar cost, a larger labelled set, repeated-run statistics.
 (`docs/feedback-flow.svg`, at the top of the README), with a table that says for
 each step what happens, who does it and what protects the customer.
 
+A second diagram was added later, also on the candidate's request
+(`docs/quality-loop.svg`, directly under the first): how every run writes its
+step-by-step record, and how the evaluation harness runs the labelled cases
+through the real pipeline, scores them, and compares the result with the
+previous run.
+
+The full eval was then run a second time, with `--compare` against the first
+run, and committed beside it (`samples/eval-full-run2`). No prompt or label was
+changed in response to either run.
+
 ## Amendment: stricter coverage check (chosen by the candidate, 2027-01-01)
 
 The original coverage check counted lookup attempts. The second review pointed

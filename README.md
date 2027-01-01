@@ -29,6 +29,54 @@ it never decides what happens next and never has the last word.
 | 6. A person decides | The report waits in a queue until a support officer approves it, replaces the suggested action or rejects it | A support officer | The system sends nothing to the customer and changes no account. The decision is recorded with who made it and when |
 | If an AI step fails | The run stops and saves a report marked "needs manual triage" with the customer's words, what was already worked out and the error | Fixed rules in code | Feedback is never lost and nothing is guessed. Such a report cannot be approved, only overridden or rejected |
 
+## How we know it works
+
+![How every run is recorded and how quality is measured: test cases with known answers go through the real system, each run writes a step-by-step record, the result is scored, compared with the previous run and handed to the team](docs/quality-loop.svg)
+
+Two things make this system checkable instead of merely plausible. Both are
+built, committed and were run against the live model.
+
+**1. Every run leaves a record.** Each run, whether a test or real feedback,
+writes down every step it took. Nothing about a report has to be taken on trust.
+
+| What is written down | What it lets you answer |
+|---|---|
+| Each question put to the AI, with the tokens it used and the time it took | What did this report cost, and where did the time go? |
+| Each lookup: what was asked for and what came back | Which records was this report built on? |
+| Each check, what it removed, and every warning flag raised | Why is the confidence low on this one? |
+| A closing one-line summary: outcome, flags, AI calls, lookups, errors, tokens, seconds | How are we doing across many runs? This is the line a dashboard would read |
+
+The list of things that may be recorded is fixed in one place, and a test fails
+if the code writes anything that is not on it. A real record is here:
+[sample 01 trace](samples/runs/sample-01-happy-path/trace.txt).
+
+**2. Quality is measured, not asserted.** Follow the letters in the picture.
+
+| Step | What happens | Why it can be trusted |
+|---|---|---|
+| A. Test cases | Fifteen feedback messages, each with the answer a careful officer would expect | The expected answers were written down before the system was run on them |
+| B. Run every case | One command sends all fifteen through the system | Nothing is mocked: it calls the live AI model |
+| C. The real system | Each case goes through the same six steps as the first picture | It is the same code a customer's feedback would go through |
+| D. Score the result | Code compares each report with the expected answer on six measures | Flags must match exactly: a missing warning and an unexpected one both count as a miss |
+| E. Compare with last run | The new results are set beside the previous run, case by case | The command ends with an error if a case that used to pass no longer does |
+| F. The team decides | One scorecard, plus the list of cases that changed | Any miss can be opened and read step by step in its run record |
+
+The scorecard from the two live runs so far (details in [Eval](#eval)):
+
+| Measure | First run | Second run |
+|---|---|---|
+| Category correct | 14 of 15 | 14 of 15 |
+| Urgency correct | 15 of 15 | 15 of 15 |
+| Warning flags exactly as expected | 15 of 15 | 15 of 15 |
+| No citation had to be removed | 15 of 15 | 15 of 15 |
+| Required records cited | 9 of 9 | 9 of 9 |
+| Cases that failed to run | 0 of 15 | 0 of 15 |
+
+The same case is the one miss in both runs: praise that also asks about a
+student discount. The comparison step reported it as the only answer that
+changed between the runs. Fifteen cases are enough to catch a change that breaks
+something, not to claim an accuracy figure.
+
 The rest of this page is for engineers: how to run it, how it is built, what it
 does when things go wrong, and how it was measured.
 
@@ -363,7 +411,7 @@ follows the stated rubric; it is not a measure against independent human labels.
 
 ```bash
 uv run feedback-agent eval                                    # classification only: 15 model calls
-uv run feedback-agent eval --full --out samples/eval-full     # whole pipeline; keeps each item's report and trace
+uv run feedback-agent eval --full --out runs/eval-full        # whole pipeline; keeps each item's report and trace (needs a new folder)
 uv run feedback-agent eval --full --compare samples/eval-full/results.jsonl   # what changed since that run
 ```
 
@@ -371,48 +419,65 @@ All three cost tokens. The command exits with status 1 if an item could not be
 scored, or if an item that passed in the compared run no longer does. The set is
 for measuring, not for tuning prompts against.
 
-One full-pipeline run on 1 January 2027 (`claude-opus-5-6`, prompt version
-`85c3bd588556`), committed as it came out: the
-[summary](samples/eval-full/summary.txt), the
-[per-item results](samples/eval-full/results.jsonl) and each item's report and
-trace under [samples/eval-full/runs](samples/eval-full/runs).
+Two full-pipeline runs on 1 January 2027 (`claude-opus-5-6`, prompt version
+`85c3bd588556`), each committed as it came out:
 
-| Measure | What it checks | Result |
-|---|---|---|
-| Category correct | The category in the final report, against the label | 14 of 15 |
-| Urgency exact | The urgency in the final report, against the label | 15 of 15 |
-| Flags as labelled | Exactly the expected flags, allowing `ambiguous_classification` on the three borderline items | 15 of 15 |
-| Grounding clean | No citation had to be removed by the grounding check | 15 of 15 |
-| Required citations | The report cites every record id the label names | 9 of 9 |
-| Items that failed to run | A stage failed and the item could not be scored | 0 of 15 |
+- First run: the [summary](samples/eval-full/summary.txt), the
+  [per-item results](samples/eval-full/results.jsonl) and each item's report and
+  trace under [samples/eval-full/runs](samples/eval-full/runs).
+- Second run, made after the coverage check was tightened and compared with the
+  first: the [summary](samples/eval-full-run2/summary.txt), the
+  [per-item results](samples/eval-full-run2/results.jsonl) and the runs under
+  [samples/eval-full-run2/runs](samples/eval-full-run2/runs).
 
-The run took 199,345 input tokens and 40,066 output tokens and 356 seconds: about
-13,300 tokens in, 2,700 out and 24 seconds per item.
+| Measure | What it checks | First run | Second run |
+|---|---|---|---|
+| Category correct | The category in the final report, against the label | 14 of 15 | 14 of 15 |
+| Urgency exact | The urgency in the final report, against the label | 15 of 15 | 15 of 15 |
+| Flags as labelled | Exactly the expected flags, allowing `ambiguous_classification` on the three borderline items | 15 of 15 | 15 of 15 |
+| Grounding clean | No citation had to be removed by the grounding check | 15 of 15 | 15 of 15 |
+| Required citations | The report cites every record id the label names | 9 of 9 | 9 of 9 |
+| Items that failed to run | A stage failed and the item could not be scored | 0 of 15 | 0 of 15 |
+| Tokens in / out | Added up from each item's trace | 199,345 / 40,066 | 195,728 / 40,598 |
+| Wall time | All fifteen items, one after another | 356 s | 359 s |
 
-The one miss is `e14`, "Loving it so far! One thing, is there a student
-discount?", labelled `praise` and reported as `other`. It is one of the
-borderline items and an earlier classification-only run
-([samples/eval-results.txt](samples/eval-results.txt)) missed it the same way.
-No label and no prompt was changed after either run.
+That is about 13,200 tokens in, 2,700 out and 24 seconds per item.
+
+The one miss in both runs is `e14`, "Loving it so far! One thing, is there a
+student discount?", labelled `praise`. The first run reported it as `other`, as
+an earlier classification-only run
+([samples/eval-results.txt](samples/eval-results.txt)) had; the second reported
+it as `billing_issue`. It is one of the borderline items, and the only one whose
+answer moved between the two runs. No label and no prompt was changed after any
+run.
+
+The second run was made with `--compare` against the first. Its whole output
+for the comparison was:
+
+```text
+Against samples/eval-full/results.jsonl:
+  changed: e14 (other/low -> billing_issue/low)
+```
+
+The command exited with status 0, because `e14` did not pass in either run and
+no passing item broke.
 
 What these numbers do not show:
 
 - Fifteen items are enough to catch a broken prompt, not to claim an accuracy
-  figure. Each item was run once, so run-to-run variation is not measured.
+  figure. Two runs show that fourteen answers held and one moved; that is a
+  first look at run-to-run variation, not a measurement of it.
 - The `customer_not_found`, `anonymous_submission` and
   `possible_prompt_injection` flags are raised by code from the input, so those
   labels test that the wiring works, not the model's judgement.
 - A required citation shows that the right guideline or policy reached the
   report. It does not show that the report quoted it correctly; nothing here
   checks wording.
-- `--compare` is covered by tests but has not been needed yet: there has been
-  one full run. The only prompt text changed since is the coverage follow-up
-  message, which did not fire in any saved run and is not part of the prompt
-  fingerprint.
-- The coverage check was tightened after that run. The five samples were then
-  run again live with the new check in place, and none needed the follow-up.
-  The fifteen eval runs predate it: replaying their saved tool calls through the
-  new check changes none of their results, but they were not run again.
+- The coverage check was tightened between the two runs, and its follow-up
+  message was reworded; that message is not part of the prompt fingerprint. In
+  the second eval run and in the five re-run samples the follow-up never fired,
+  so the stricter check has been passed live twenty times but its failure path
+  is shown only by unit tests.
 
 ## Tests
 
