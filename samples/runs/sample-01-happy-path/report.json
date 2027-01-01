@@ -5,7 +5,7 @@
     "customer_id": "CUST-1001",
     "email": null,
     "channel": "email",
-    "received_at": "2027-01-04T09:00:00Z"
+    "received_at": "2026-12-31T09:00:00Z"
   },
   "status": "pending_review",
   "classification": {
@@ -14,117 +14,117 @@
     "urgency": "high",
     "sentiment": "neutral",
     "confidence": "high",
-    "rationale": "The customer reports the December invoice was \"charged twice\", with two payments of $2,400 on 1 December, and asks for a refund of the duplicate. Money apparently taken wrongly makes this high urgency, while the tone is polite and factual.",
+    "rationale": "The customer reports the December invoice was \"charged twice\", with \"two payments of $2,400\" on 1 December, and asks for a refund of the duplicate. Money apparently taken wrongly makes this high urgency, and the tone is polite and factual.",
     "clarifying_question": null
   },
-  "summary": "Meridian Logistics, an enterprise customer, reports that its December invoice was charged twice and asks for the duplicate USD 2,400 to be refunded. The records support this: two paid invoices, INV-3001 and INV-3002, have the same date, amount and description, while the November invoice returned is a single USD 2,400 charge. The refund policy allows confirmed duplicates to be refunded in full, but this amount is above the CS officer's USD 500 limit and needs the billing team lead's approval.",
+  "summary": "Meridian Logistics, an enterprise customer, says its December invoice was charged twice, with two payments of $2,400 leaving its account on 1 December, and asks for the duplicate to be refunded. The records support this: two paid invoices (INV-3001 and INV-3002) share the same date, amount and description, while only one November invoice was retrieved. Policy refunds confirmed duplicates in full, but USD 2,400 is above the CS officer's USD 500 limit, so the billing team lead must approve it.",
   "category": "billing_issue",
   "urgency": "high",
   "urgency_change_reason": null,
   "customer_context": [
     {
-      "fact": "Meridian Logistics is an active enterprise-tier customer on the Enterprise (monthly, 120 seats) plan, and has been a customer since 2021-03-15.",
+      "fact": "Meridian Logistics is an active enterprise-tier customer on the Enterprise plan (monthly, 120 seats), since 2021-03-15.",
       "source_id": "CUST-1001"
     },
     {
-      "fact": "Invoice for USD 2,400 issued 2026-12-01, described as \"Enterprise plan, December 2026\", status paid.",
+      "fact": "INV-3001 was issued on 2026-12-01 for USD 2,400, described as \"Enterprise plan, December 2026\", and is marked paid.",
       "source_id": "INV-3001"
     },
     {
-      "fact": "Second invoice for USD 2,400 issued 2026-12-01 with the same description, \"Enterprise plan, December 2026\", status paid.",
+      "fact": "INV-3002 has the same issue date, amount, description and paid status as INV-3001.",
       "source_id": "INV-3002"
     },
     {
-      "fact": "Invoice for USD 2,400 issued 2026-11-01 for the November 2026 Enterprise plan, status paid; it is the only November invoice returned.",
+      "fact": "INV-3003 was issued on 2026-11-01 for USD 2,400 for the November 2026 Enterprise plan and is marked paid.",
       "source_id": "INV-3003"
     },
     {
-      "fact": "Past ticket from 2026-08-12 about a CSV export bug, resolved; not related to billing.",
+      "fact": "An August 2026 ticket about a CSV export bug is resolved and unrelated to billing.",
       "source_id": "TKT-2001"
     },
     {
-      "fact": "Past ticket from 2026-11-03 requesting SSO group mapping, closed; not related to billing.",
+      "fact": "A November 2026 ticket asking for SSO group mapping is closed and unrelated to billing.",
       "source_id": "TKT-2002"
     }
   ],
   "references": [
     {
       "source_id": "SOP-BILLING_ISSUE",
-      "used_for": "Steps for checking the charge, applying the refund policy, and recording and confirming the outcome, plus the trigger for escalating refunds above the officer's limit."
+      "used_for": "Steps for checking the charge, applying the refund policy, recording the outcome and confirming it in writing, plus the trigger for escalating refunds above the officer's limit."
     },
     {
       "source_id": "POL-REFUND-01",
-      "used_for": "Confirmed duplicates are refunded in full with no time limit; refunds above USD 500, or a repeat refund within twelve months, need billing team lead approval."
+      "used_for": "Duplicate charges are refunded in full once confirmed on the invoices; refunds above USD 500, or a repeat refund within twelve months, need the billing team lead."
     },
     {
       "source_id": "POL-ESCALATION-01",
-      "used_for": "Refunds above the officer limit go to the billing team lead, and the escalation must record who it went to and why."
+      "used_for": "Sends refunds above the officer limit to the billing team lead and requires a record of who it went to and why."
     },
     {
       "source_id": "POL-SLA-01",
-      "used_for": "Enterprise first response is due within 4 hours, around the clock."
+      "used_for": "Sets the 4-hour, around-the-clock first response time for enterprise customers."
     }
   ],
   "suggested_actions": [
     {
-      "action": "Send the customer a first response by 13:00 UTC on 2027-01-04, acknowledging the report and saying that the two December invoices are being reviewed for a refund, without promising a completion date.",
-      "rationale": "The message arrived at 09:00 UTC and enterprise customers are due a first response within 4 hours. The refund still needs approval, so the reply should not present it as settled.",
+      "action": "Send Meridian Logistics a first reply by 13:00 UTC on 2026-12-31, acknowledging the report and saying the duplicate charge is under review, without promising a refund before it is approved.",
+      "rationale": "Enterprise customers are due a first response within 4 hours, and the feedback was received at 09:00 UTC.",
       "source_ids": [
-        "CUST-1001",
-        "POL-SLA-01"
+        "POL-SLA-01",
+        "CUST-1001"
       ],
       "agent_judgement": false
     },
     {
-      "action": "Confirm that INV-3001 and INV-3002 are duplicates, and check that neither has already been refunded and that the second does not cover a separate charge.",
-      "rationale": "The policy requires the duplicate to be confirmed on the customer's invoices before a full refund. The two invoices match on date, amount and description, but the evidence does not show payment transactions or refund records.",
+      "action": "Confirm that INV-3001 and INV-3002 are duplicates, including a check against the plan and seat count on the account.",
+      "rationale": "The guideline requires this check and the refund policy depends on the duplicate being confirmed. The two invoices match on date, amount, description and paid status.",
       "source_ids": [
-        "INV-3001",
-        "INV-3002",
-        "INV-3003",
         "SOP-BILLING_ISSUE",
-        "POL-REFUND-01"
+        "POL-REFUND-01",
+        "INV-3001",
+        "INV-3002",
+        "CUST-1001"
       ],
       "agent_judgement": false
     },
     {
-      "action": "Escalate to the billing team lead to approve a full refund of USD 2,400 for the duplicate invoice, recording who it went to and why.",
-      "rationale": "Confirmed duplicates are refunded in full, but USD 2,400 is above the CS officer's USD 500 approval limit.",
+      "action": "Escalate to the billing team lead for approval of a full USD 2,400 refund of one of the two December invoices, recording who it went to and why.",
+      "rationale": "Confirmed duplicates are refunded in full, but the amount is above the USD 500 a CS officer may approve.",
       "source_ids": [
-        "INV-3001",
-        "INV-3002",
         "POL-REFUND-01",
         "POL-ESCALATION-01",
-        "SOP-BILLING_ISSUE"
+        "SOP-BILLING_ISSUE",
+        "INV-3001",
+        "INV-3002"
       ],
       "agent_judgement": false
     },
     {
       "action": "Once the billing team lead has decided, record the outcome on the ticket and confirm it to the customer in writing.",
-      "rationale": "The billing guideline requires both steps to close the complaint.",
+      "rationale": "This is the final step of the billing guideline.",
       "source_ids": [
         "SOP-BILLING_ISSUE"
       ],
       "agent_judgement": false
     },
     {
-      "action": "Ask the billing team to find out why two December invoices were issued and check that the January 2027 invoice was not also duplicated.",
-      "rationale": "The records do not show the cause, so the same fault could recur.",
+      "action": "Ask the billing team to find out why two December invoices were issued and whether the January invoice could be affected.",
+      "rationale": "The records do not explain the second invoice, and the customer is billed monthly, so the error could recur.",
       "source_ids": [],
       "agent_judgement": true
     }
   ],
   "confidence": "high",
   "confidence_reasons": [
-    "The model rated its own confidence high: The customer record, billing guideline and refund policy were all found and agree, and two matching paid invoices support the claim."
+    "The model rated its own confidence high: The customer, billing guideline and refund policy were all found, and the two matching paid December invoices support the customer's account."
   ],
   "flags": [],
   "open_questions": [
-    "Has either December invoice already been refunded or credited? The evidence has no refund or credit field.",
-    "Has the customer received any other refund in the past twelve months? None appears in the history returned, but only three invoices and two tickets were available.",
-    "Do payment records show two separate USD 2,400 payments on 1 December? The evidence shows both invoices as paid but includes no transaction details.",
-    "What caused the second December invoice, and could it affect later invoices?",
-    "Does USD 2,400 match the agreed price for 120 seats? The evidence has no per-seat price, so the only comparison available is the November invoice."
+    "Why were two separate invoices issued for December 2026? The records do not say.",
+    "Do payment records confirm that both USD 2,400 payments were collected? The evidence shows only that both invoices are marked paid.",
+    "Has the customer had a refund in the past twelve months? None appears in the records retrieved, but they may not cover the full period.",
+    "Is USD 2,400 the correct monthly fee for 120 seats? It matches the November invoice, but no contract rate was retrieved.",
+    "Which of the two invoices should be refunded, and how long will the refund take to reach the customer? The evidence does not cover either point."
   ],
   "error": null,
   "reviews": []

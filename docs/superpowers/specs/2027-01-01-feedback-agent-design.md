@@ -514,3 +514,9 @@ wrong category, or run a policy search that returns nothing, and pass.
 **Check on existing output:** the saved tool calls of the five sample runs and
 the fifteen eval runs were replayed through the new rule with no model call.
 None of their results changes.
+
+**Later the same day:** the sample inputs were re-dated to 31 December 2026, so
+that feedback is received before it is processed, and the five samples were run
+again live under the new rule. None needed the follow-up message. A test now
+fails if a sample input is edited without its run being made again, or is dated
+after its run.

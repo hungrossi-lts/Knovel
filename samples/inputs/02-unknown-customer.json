@@ -2,6 +2,6 @@
   "id": "sample-02-unknown-customer",
   "email": "j.okafor@harbourline.example",
   "channel": "web_form",
-  "received_at": "2027-01-04T09:20:00+00:00",
+  "received_at": "2026-12-31T09:20:00+00:00",
   "text": "Exports have been timing out for the last two days on any project with more than about 500 tasks. We have a client deadline on Friday and need the CSV."
 }
