@@ -488,18 +488,7 @@ roll-up. [DESIGN.md](DESIGN.md) says why and what production would need.
 
 ## Use of AI assistance
 
-I built this with Claude Code, Anthropic's coding agent. I chose the LLM
-provider, approved the design before any code was written, and decided how the
-work was run and published. The agent wrote the design notes, the implementation
-plan, the code, the tests and these documents, working from that approved design
-and writing each test before the code it covers.
-
-Checks ran on top of that: an automated security review of each commit, and
-two whole-repository reviews by separate agents with no view of the build
-session, the second one grading the submission against the assessment brief.
-Their findings were fixed with a failing test first. The second review is why
-the trace and the eval harness were extended after the first version. The design
-notes are in [docs/design-notes.md](docs/design-notes.md).
-
-The five sample runs and the eval numbers are real output from the live API,
-committed as they came out.
+I built this with Claude Code, Anthropic's coding agent: I chose the provider
+and approved the design, and the agent wrote the code, the tests and these
+documents from it. The sample runs and the eval numbers are real output from
+the live API, committed as they came out.
