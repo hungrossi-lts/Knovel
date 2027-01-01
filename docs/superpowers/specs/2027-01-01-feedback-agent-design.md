@@ -435,3 +435,45 @@ approved; where the two differ, this section is what the code does.
   whether to pull their history; it does not decide whose record it reads.
 - **A degraded report keeps the flags already raised** (unknown customer, tool
   failure, refused lookup) when a later stage fails.
+
+## Amendment: evaluation and telemetry upgrade (approved 2027-01-01)
+
+Made after a second independent review, which rated evaluation and telemetry as
+the thinnest parts of the submission.
+
+**Approaches considered.** (1) Documents only: add a cost table from the
+existing traces and state the limits. (2) A focused upgrade of the trace and the
+eval harness, about 150 lines, with one live batch. (3) An LLM judge,
+OpenTelemetry export and a larger labelled set. The candidate chose (2). (1)
+leaves the full-pipeline eval unrun and a wrong flag unscored; (3) is out of
+proportion for a two-day exercise and would grade the model with itself.
+
+**Telemetry**
+- Every trace record carries the run id. A `run_start` event records the model
+  and a short hash of the prompts and tool definitions, so a result can be tied
+  to the prompt version that produced it.
+- A `gather_result` event records turns used, whether the coverage nudge fired,
+  whether the turn cap was reached, the sources still missing and the agent's
+  closing note. A loop cut off by the cap raises `missing_context`.
+- A closing `run_summary` event records status, category, urgency, confidence,
+  flags, model calls, tool calls, tool errors, token totals and wall time.
+- Event names and keys are declared in one place; a test fails on any
+  undeclared key.
+
+**Evaluation**
+- Flags are compared both ways: expected flags that are missing, and raised
+  flags that were not expected.
+- Items may name `expected_sources`; the report must cite each of them. This is
+  the cheap measure of grounding.
+- In full mode the report's final category and urgency are scored, not the
+  classifier's.
+- Each run can write one result line per item with a header (model, date, mode,
+  prompt version), token and time totals, and in full mode each item's report
+  and trace.
+- `--compare` prints which items changed against an earlier results file, and
+  the command exits non-zero when an item fails to run or a passing item breaks.
+- The full-pipeline eval is run once and committed as it comes out. No prompt is
+  changed afterwards.
+
+**Not done, on purpose:** LLM-as-judge scoring, OpenTelemetry export, a price
+table for dollar cost, a larger labelled set, repeated-run statistics.

@@ -119,3 +119,12 @@ def test_a_response_that_failed_schema_enforcement_is_discarded_and_none_of_its_
 def test_model_failure_propagates():
     with pytest.raises(StageError):
         run([StageError("gather", "RateLimitError")])
+
+
+def test_the_result_says_whether_the_nudge_fired_and_whether_the_cap_was_hit():
+    clean, _, _ = run([ALL_THREE, text_msg("done")])
+    assert (clean.nudged, clean.capped) == (False, False)
+    nudged, _, _ = run([ONLY_CUSTOMER, text_msg("done"), GUIDELINE_AND_POLICY, text_msg("now done")])
+    assert (nudged.nudged, nudged.capped) == (True, False)
+    capped, _, _ = run([ONLY_CUSTOMER] * 3, max_turns=3)
+    assert capped.capped is True and capped.notes == ""

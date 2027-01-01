@@ -1,8 +1,11 @@
+import dataclasses
+
 import pytest
 
 from feedback_agent.gather import GatherResult
 from feedback_agent.grounding import (
     DENIED_LOOKUP_REASON,
+    GroundingResult,
     collect_flags,
     final_confidence,
     injection_reasons,
@@ -189,3 +192,9 @@ def test_an_action_may_cite_any_retrieved_source():
     draft = GOOD_DRAFT.model_copy(deep=True)
     draft.suggested_actions[0].source_ids = ["CUST-1001", "SOP-BILLING_ISSUE", "POL-REFUND-01"]
     assert validate_grounding(draft, evidence, customer_known=True).stripped_ids == []
+
+
+def test_a_gather_loop_cut_off_by_the_turn_cap_is_flagged_as_missing_context():
+    capped = dataclasses.replace(GATHER_OK, capped=True)
+    flags = collect_flags(BILLING_HIGH, capped, [], GroundingResult(GOOD_DRAFT, [], []), KNOWN_CUSTOMER)
+    assert Flag.missing_context in flags

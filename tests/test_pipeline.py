@@ -7,7 +7,7 @@ from feedback_agent.llm import StageError
 from feedback_agent.models import Confidence, ContextFact, Flag, ReportStatus, Urgency
 from feedback_agent.pipeline import run_pipeline
 from feedback_agent.tools import DataStore
-from feedback_agent.trace import Trace
+from feedback_agent.trace import COMMON_KEYS, VOCABULARY, Trace
 from tests.fakes import FakeLLM, text_msg, tool_use_msg
 from tests.samples import (
     ABUSE_HIGH,
@@ -144,7 +144,10 @@ def test_any_stage_failure_yields_a_degraded_report(
     assert report.submission.text == KNOWN_CUSTOMER.text
     assert f"failed at the {stage} stage" in report.summary
     assert report.confidence_reasons == [f"{stage} failed: {report.error.split(': ', 1)[1]}"]
-    assert trace.events[-1]["kind"] in {"error", "stage_end"}
+    assert (
+        trace.events[-2]["kind"] in {"error", "stage_end", "flag"}
+        and trace.events[-1]["kind"] == "run_summary"
+    )
     assert [e for e in trace.events if e["kind"] == "error"][0]["stage"] == stage
 
 
@@ -232,3 +235,41 @@ def test_a_category_changed_by_the_report_stage_is_traced():
     validation = next(e for e in trace.events if e["kind"] == "validation")
     assert report.category is AMBIGUOUS.secondary_category
     assert validation["category"] == "churn_risk" and validation["classifier_category"] == "billing_issue"
+
+
+def test_a_run_opens_with_what_produced_it_and_closes_with_a_summary():
+    report, trace = pipeline([BILLING_HIGH, GOOD_DRAFT], [ALL_THREE, text_msg("done")])
+    start, summary = trace.events[0], trace.events[-1]
+    assert start["kind"] == "run_start" and start["model"] == Settings.from_env().model
+    assert len(start["prompt_version"]) == 12
+    assert summary["kind"] == "run_summary" and summary["status"] == "pending_review"
+    assert summary["category"] == "billing_issue" and summary["confidence"] == report.confidence.value
+    assert summary["flags"] == [] and summary["tool_calls"] == 3 and summary["tool_errors"] == 0
+
+
+def test_a_failed_run_still_closes_with_a_summary():
+    _, trace = pipeline([StageError("classify", "boom")], [])
+    summary = trace.events[-1]
+    assert summary["kind"] == "run_summary" and summary["status"] == "needs_manual_triage"
+
+
+def test_what_the_gatherer_did_and_said_is_traced():
+    _, trace = pipeline([BILLING_HIGH, GOOD_DRAFT], [ALL_THREE, text_msg("Found all three.")])
+    gathered = next(e for e in trace.events if e["kind"] == "gather_result")
+    assert gathered["turns"] == 2 and gathered["notes"] == "Found all three."
+    assert (gathered["nudged"], gathered["capped"], gathered["missing_sources"]) == (False, False, [])
+
+
+def test_every_trace_key_is_declared_in_the_vocabulary():
+    runs = [
+        pipeline([BILLING_HIGH, GOOD_DRAFT], [ALL_THREE, text_msg("done")]),
+        pipeline(
+            [AMBIGUOUS, GOOD_DRAFT], [ALL_THREE, text_msg("done")], fail_tools=frozenset({"search_policies"})
+        ),
+        pipeline([BILLING_HIGH, StageError("report", "boom")], [ALL_THREE, text_msg("done")]),
+        pipeline([BILLING_HIGH, GOOD_DRAFT], [UNKNOWN_LOOKUP, text_msg("none")], submission=INJECTION),
+    ]
+    for _, trace in runs:
+        for event in trace.events:
+            undeclared = set(event) - COMMON_KEYS - VOCABULARY[event["kind"]]
+            assert not undeclared, f"{event['kind']} carries undeclared keys {sorted(undeclared)}"

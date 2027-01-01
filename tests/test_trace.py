@@ -65,3 +65,22 @@ def test_control_characters_are_made_visible_not_emitted(tmp_path):
         assert "\x1b" not in text and "\x07" not in text and "\u202e" not in text
         assert "\\x1b" in text
     assert "ok" in out.getvalue() and "done" in out.getvalue()
+
+
+def test_every_record_carries_the_run_id_but_the_text_line_does_not_repeat_it(tmp_path):
+    trace = Trace("run-1", echo=False)
+    trace.event("flag", flag="tool_failure")
+    trace.save(tmp_path)
+    assert json.loads((tmp_path / "trace.jsonl").read_text(encoding="utf-8"))["run_id"] == "run-1"
+    assert "run_id" not in (tmp_path / "trace.txt").read_text(encoding="utf-8")
+
+
+def test_totals_count_model_calls_tokens_tool_calls_and_tool_errors():
+    trace = Trace("run-1", echo=False)
+    trace.event("llm_call", stage="classify", input_tokens=100, output_tokens=20)
+    trace.event("llm_call", stage="gather", error="boom")
+    trace.event("tool_call", tool="lookup_customer", ok=True)
+    trace.event("tool_call", tool="search_policies", ok=False, error="down")
+    totals = trace.totals()
+    assert totals["llm_calls"] == 2 and totals["input_tokens"] == 100 and totals["output_tokens"] == 20
+    assert totals["tool_calls"] == 2 and totals["tool_errors"] == 1 and totals["duration_ms"] >= 0

@@ -1,9 +1,10 @@
 """Every prompt the agent sends. Feedback text always travels inside a delimiter the text cannot close."""
 
+import hashlib
 import json
 
 from feedback_agent.models import Classification, FeedbackSubmission
-from feedback_agent.tools import SOURCE_TOOLS
+from feedback_agent.tools import SOURCE_TOOLS, TOOL_DEFINITIONS
 
 _TAG = "customer_feedback"
 # Untrusted text never keeps a usable angle bracket, so it cannot open or close any block,
@@ -201,3 +202,12 @@ def coverage_nudge(missing: list[str]) -> str:
         f"Before you finish, these required sources have not been consulted: {wanted}. "
         "Call them now. If one cannot be fetched, say why in your closing note."
     )
+
+
+def prompt_version() -> str:
+    """A short fingerprint of everything the model is told: the three system prompts and the tool
+    definitions. Traces and eval results carry it, so a result can be tied to the prompts behind it."""
+    material = json.dumps(
+        [CLASSIFY_SYSTEM, GATHER_SYSTEM, REPORT_SYSTEM, TOOL_DEFINITIONS], sort_keys=True, ensure_ascii=False
+    )
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()[:12]

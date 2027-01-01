@@ -8,6 +8,7 @@ from feedback_agent.config import Settings
 from feedback_agent.evidence import EvidenceLog
 from feedback_agent.gather import gather_context
 from feedback_agent.grounding import (
+    TURN_CAP_REASON,
     GroundingResult,
     collect_flags,
     final_confidence,
@@ -26,6 +27,7 @@ from feedback_agent.models import (
     ReportDraft,
     ReportStatus,
 )
+from feedback_agent.prompts import prompt_version
 from feedback_agent.report import write_report
 from feedback_agent.tools import DataStore, ToolBox
 from feedback_agent.trace import Trace
@@ -53,6 +55,7 @@ def run_pipeline(
 ) -> FeedbackReport:
     """Triage one submission. Always returns a report; a failed stage yields a degraded one."""
     injection_hits = scan_for_injection(submission.text)
+    trace.event("run_start", model=settings.model, prompt_version=prompt_version())
     trace.event(
         "intake",
         submission_id=submission.id,
@@ -63,10 +66,20 @@ def run_pipeline(
     )
     progress = _Progress()
     try:
-        return _triage(submission, llm, store, trace, settings, fail_tools, injection_hits, progress)
+        report = _triage(submission, llm, store, trace, settings, fail_tools, injection_hits, progress)
     except StageError as err:
         trace.event("error", stage=err.stage, reason=err.reason)
-        return _degraded(submission, progress, injection_hits, err, trace)
+        report = _degraded(submission, progress, injection_hits, err, trace)
+    trace.event(
+        "run_summary",
+        status=report.status.value,
+        category=report.category.value if report.category else None,
+        urgency=report.urgency.value if report.urgency else None,
+        confidence=report.confidence.value,
+        flags=[flag.value for flag in report.flags],
+        **trace.totals(),
+    )
+    return report
 
 
 def _triage(
@@ -91,6 +104,14 @@ def _triage(
     progress.toolbox = toolbox
     with trace.stage("gather"):
         gather = gather_context(llm, toolbox, submission, classification, settings.max_turns)
+    trace.event(
+        "gather_result",
+        turns=gather.turns,
+        nudged=gather.nudged,
+        capped=gather.capped,
+        missing_sources=gather.missing_sources,
+        notes=gather.notes,
+    )
     with trace.stage("report"):
         draft = write_report(llm, submission, classification, evidence, gather)
     with trace.stage("validate"):
@@ -98,6 +119,8 @@ def _triage(
         grounding = validate_grounding(draft, evidence, customer_known=gather.customer_found is not False)
         flags = collect_flags(classification, gather, injection_hits, grounding, submission)
         specific = {Flag.possible_prompt_injection: injection_reasons(injection_hits, gather.denied_tools)}
+        if gather.capped:
+            specific[Flag.missing_context] = [TURN_CAP_REASON]
         confidence, reasons = final_confidence(grounding.draft.confidence, flags, specific)
         trace.event(
             "validation",

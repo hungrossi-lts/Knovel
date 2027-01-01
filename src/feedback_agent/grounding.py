@@ -33,6 +33,7 @@ CONFIDENCE_CEILINGS: dict[Flag, tuple[Confidence, str]] = {
 }
 
 
+TURN_CAP_REASON = "The context-gathering loop reached its turn limit before the agent finished."
 DENIED_LOOKUP_REASON = (
     "The agent asked for a customer record other than the submitter's; the lookup was refused."
 )
@@ -132,7 +133,7 @@ def collect_flags(
         Flag.ambiguous_classification: is_ambiguous(classification),
         Flag.customer_not_found: gather.customer_found is False and not anonymous,
         Flag.anonymous_submission: anonymous,
-        Flag.missing_context: bool(gather.missing_sources),
+        Flag.missing_context: bool(gather.missing_sources) or gather.capped,
         Flag.tool_failure: bool(gather.tool_failures),
         Flag.ungrounded_reference: bool(grounding.stripped_ids),
         Flag.possible_prompt_injection: bool(injection_hits or gather.denied_tools),

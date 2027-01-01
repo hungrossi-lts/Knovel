@@ -11,6 +11,71 @@ from typing import Any, TextIO
 
 _MAX_VALUE_CHARS = 400
 
+# The whole vocabulary of the trace: every kind of event and the keys it may carry. A test runs
+# the pipeline and fails on any key that is not declared here, so the format cannot drift.
+COMMON_KEYS = frozenset({"run_id", "seq", "at", "kind"})
+VOCABULARY: dict[str, frozenset[str]] = {
+    "run_start": frozenset({"model", "prompt_version"}),
+    "intake": frozenset(
+        {"submission_id", "channel", "has_customer_identifier", "chars", "injection_patterns"}
+    ),
+    "stage_start": frozenset({"stage"}),
+    "stage_end": frozenset({"stage", "ok", "duration_ms"}),
+    "llm_call": frozenset(
+        {
+            "stage",
+            "model",
+            "stop_reason",
+            "input_tokens",
+            "output_tokens",
+            "duration_ms",
+            "reasoning",
+            "error",
+        }
+    ),
+    "classification": frozenset(
+        {
+            "category",
+            "secondary_category",
+            "urgency",
+            "sentiment",
+            "confidence",
+            "rationale",
+            "clarifying_question",
+        }
+    ),
+    "tool_call": frozenset({"tool", "input", "duration_ms", "ok", "output", "error", "denied"}),
+    "gather_result": frozenset({"turns", "nudged", "capped", "missing_sources", "notes"}),
+    "validation": frozenset(
+        {
+            "ok",
+            "stripped_ids",
+            "notes",
+            "category",
+            "classifier_category",
+            "model_confidence",
+            "final_confidence",
+        }
+    ),
+    "flag": frozenset({"flag"}),
+    "error": frozenset({"stage", "reason"}),
+    "run_summary": frozenset(
+        {
+            "status",
+            "category",
+            "urgency",
+            "confidence",
+            "flags",
+            "llm_calls",
+            "tool_calls",
+            "tool_errors",
+            "input_tokens",
+            "output_tokens",
+            "duration_ms",
+        }
+    ),
+}
+
 
 def _shorten(value: Any) -> str:
     text = value if isinstance(value, str) else json.dumps(value, default=str, ensure_ascii=False)
@@ -22,7 +87,7 @@ def _format(event: dict[str, Any]) -> str:
     details = "  ".join(
         f"{key}={_shorten(value)}"
         for key, value in event.items()
-        if key not in {"seq", "at", "kind"} and value not in (None, "", [], {})
+        if key not in COMMON_KEYS and value not in (None, "", [], {})
     )
     return visible(f"[{event['seq']:02d}] {event['kind']:<11} {details}".rstrip())
 
@@ -46,9 +111,11 @@ class Trace:
         self.events: list[dict[str, Any]] = []
         self._echo = echo
         self._stream = stream if stream is not None else sys.stderr
+        self._started = time.monotonic()
 
     def event(self, kind: str, **data: Any) -> None:
         record = {
+            "run_id": self.run_id,
             "seq": len(self.events) + 1,
             "at": datetime.now(UTC).isoformat(timespec="milliseconds"),
             "kind": kind,
@@ -69,6 +136,19 @@ class Trace:
         finally:
             duration_ms = round((time.monotonic() - started) * 1000)
             self.event("stage_end", stage=name, ok=ok, duration_ms=duration_ms)
+
+    def totals(self) -> dict[str, int]:
+        """What the run cost so far, added up from its own model-call and tool-call records."""
+        llm_calls = [event for event in self.events if event["kind"] == "llm_call"]
+        tool_calls = [event for event in self.events if event["kind"] == "tool_call"]
+        return {
+            "llm_calls": len(llm_calls),
+            "tool_calls": len(tool_calls),
+            "tool_errors": sum(1 for event in tool_calls if not event.get("ok")),
+            "input_tokens": sum(event.get("input_tokens") or 0 for event in llm_calls),
+            "output_tokens": sum(event.get("output_tokens") or 0 for event in llm_calls),
+            "duration_ms": round((time.monotonic() - self._started) * 1000),
+        }
 
     def render_text(self) -> str:
         return "\n".join(_format(event) for event in self.events) + "\n"

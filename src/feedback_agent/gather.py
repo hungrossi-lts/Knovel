@@ -21,6 +21,8 @@ class GatherResult:
     tool_failures: list[str]
     customer_found: bool | None
     denied_tools: list[str] = field(default_factory=list)
+    nudged: bool = False
+    capped: bool = False
 
 
 def required_sources(submission: FeedbackSubmission) -> set[str]:
@@ -64,7 +66,7 @@ def gather_context(
 ) -> GatherResult:
     required = required_sources(submission)
     messages: list[dict[str, Any]] = [{"role": "user", "content": gather_user(submission, classification)}]
-    notes, turns, nudged = "", 0, False
+    notes, turns, nudged, capped = "", 0, False, False
     while turns < max_turns:
         response = llm.converse("gather", GATHER_SYSTEM, messages, TOOL_DEFINITIONS)
         turns += 1
@@ -81,6 +83,8 @@ def gather_context(
             break
         messages.append({"role": "user", "content": coverage_nudge(missing)})
         nudged = True
+    else:
+        capped = True  # the turn limit ended the loop, not the model
     return GatherResult(
         notes=notes,
         turns=turns,
@@ -88,4 +92,6 @@ def gather_context(
         tool_failures=list(toolbox.failures),
         customer_found=toolbox.customer_found,
         denied_tools=list(toolbox.denials),
+        nudged=nudged,
+        capped=capped,
     )

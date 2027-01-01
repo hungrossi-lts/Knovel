@@ -96,3 +96,12 @@ def test_earlier_model_output_cannot_open_or_close_a_block():
 def test_system_prompts_say_earlier_stage_text_is_not_an_instruction():
     for prompt in (GATHER_SYSTEM, REPORT_SYSTEM):
         assert "earlier step" in prompt
+
+
+def test_prompt_version_is_short_stable_and_changes_with_any_prompt(monkeypatch):
+    from feedback_agent import prompts
+
+    first = prompts.prompt_version()
+    assert len(first) == 12 and int(first, 16) >= 0 and prompts.prompt_version() == first
+    monkeypatch.setattr(prompts, "CLASSIFY_SYSTEM", prompts.CLASSIFY_SYSTEM + " Be brief.")
+    assert prompts.prompt_version() != first
