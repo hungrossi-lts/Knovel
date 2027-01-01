@@ -20,9 +20,11 @@ class FakeLLM:
         self._parse = list(parse_results)
         self._converse = list(converse_results)
         self.calls: list[tuple[str, str, str, Any]] = []
+        self.schemas: list[type] = []
 
     def parse(self, stage: str, system: str, user: str, schema: type) -> Any:
         self.calls.append(("parse", stage, system, user))
+        self.schemas.append(schema)
         return _next(self._parse)
 
     def converse(self, stage: str, system: str, messages: list[dict], tools: list[dict]) -> Any:
