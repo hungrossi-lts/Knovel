@@ -8,7 +8,7 @@ from feedback_agent.models import Category, Classification, FeedbackSubmission
 from feedback_agent.prompts import GATHER_SYSTEM, coverage_nudge, gather_user
 from feedback_agent.tools import SOURCE_TOOLS, TOOL_DEFINITIONS, ToolBox
 
-__all__ = ["SOURCE_TOOLS", "GatherResult", "gather_context", "required_sources"]
+__all__ = ["SOURCE_TOOLS", "GatherResult", "gather_context", "required_sources", "uncovered"]
 
 DEFAULT_MAX_TURNS = 6
 
@@ -39,12 +39,14 @@ def _covered(source: str, toolbox: ToolBox, category: Category) -> bool:
     if source == "guideline":
         guidelines = toolbox.evidence.records_from({SOURCE_TOOLS["guideline"]})
         return any(record.get("category") == category.value for record in guidelines)
-    if toolbox.evidence.ids_from({SOURCE_TOOLS["policy"]}):
-        return True
-    # The company may have no policy for this category (praise, in the sample data). A search that ran
-    # and came back empty is then the answer; pushing for more would only fetch an irrelevant policy.
-    searched = SOURCE_TOOLS["policy"] in toolbox.evidence.attempted()
-    return searched and not any(category.value in policy["categories"] for policy in toolbox.store.policies)
+    # A policy counts only when the company's own tagging says it applies to this category: the search
+    # also returns policies for whatever category the model asked about, which may not be this one.
+    applicable = {p["source_id"] for p in toolbox.store.policies if category.value in p["categories"]}
+    if applicable:
+        return bool(applicable & toolbox.evidence.ids_from({SOURCE_TOOLS["policy"]}))
+    # The company has no policy for this category (praise, in the sample data). A search that ran is
+    # then the answer; pushing for more would only fetch an irrelevant policy.
+    return SOURCE_TOOLS["policy"] in toolbox.evidence.attempted()
 
 
 def _missing(required: set[str], toolbox: ToolBox, category: Category) -> list[str]:
@@ -52,6 +54,12 @@ def _missing(required: set[str], toolbox: ToolBox, category: Category) -> list[s
     the tool_failure flag reports it, and asking the model to retry a broken tool helps nobody."""
     failed = {source for source, tool in SOURCE_TOOLS.items() if tool in toolbox.failures}
     return sorted(source for source in required - failed if not _covered(source, toolbox, category))
+
+
+def uncovered(toolbox: ToolBox, submission: FeedbackSubmission, category: Category) -> list[str]:
+    """Required sources the run lacks for the given category, so coverage can be checked again
+    when the report settles on a category other than the classifier's."""
+    return _missing(required_sources(submission), toolbox, category)
 
 
 def _run_tools(toolbox: ToolBox, calls: list[Any]) -> list[dict[str, Any]]:

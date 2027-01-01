@@ -6,10 +6,11 @@ from typing import Any
 from feedback_agent.classify import classify, is_ambiguous
 from feedback_agent.config import Settings
 from feedback_agent.evidence import EvidenceLog
-from feedback_agent.gather import gather_context
+from feedback_agent.gather import GatherResult, gather_context, uncovered
 from feedback_agent.grounding import (
     TURN_CAP_REASON,
     GroundingResult,
+    category_change_reasons,
     collect_flags,
     final_confidence,
     injection_reasons,
@@ -20,6 +21,7 @@ from feedback_agent.grounding import (
 from feedback_agent.intake import scan_for_injection
 from feedback_agent.llm import StageError
 from feedback_agent.models import (
+    Category,
     Classification,
     Confidence,
     FeedbackReport,
@@ -133,9 +135,13 @@ def _triage(
     with trace.stage("validate"):
         # Customer facts are dropped only when the lookup ran and found nobody, not when it failed.
         grounding = validate_grounding(draft, evidence, customer_known=gather.customer_found is not False)
-        flags = collect_flags(classification, gather, injection_hits, grounding, submission)
+        # Context was gathered for the classifier's category. If the report settled on another one,
+        # check coverage again for that category, so the change cannot pass without its own sources.
+        category_gaps = _category_gaps(toolbox, submission, gather, draft.category, classification.category)
+        flags = collect_flags(classification, gather, injection_hits, grounding, submission, category_gaps)
         specific = {Flag.possible_prompt_injection: injection_reasons(injection_hits, gather.denied_tools)}
         gaps = missing_reasons(gather.missing_sources, classification.category)
+        gaps += category_change_reasons(category_gaps, classification.category, draft.category)
         if gaps or gather.capped:
             specific[Flag.missing_context] = gaps + ([TURN_CAP_REASON] if gather.capped else [])
         confidence, reasons = final_confidence(grounding.draft.confidence, flags, specific)
@@ -146,12 +152,28 @@ def _triage(
             notes=grounding.notes,
             category=draft.category.value,
             classifier_category=classification.category.value,
+            category_gaps=category_gaps,
             model_confidence=draft.confidence.value,
             final_confidence=confidence.value,
         )
         _trace_flags(trace, flags)
 
     return _assemble(submission, classification, grounding, flags, confidence, reasons)
+
+
+def _category_gaps(
+    toolbox: ToolBox,
+    submission: FeedbackSubmission,
+    gather: GatherResult,
+    final: Category,
+    classified: Category,
+) -> list[str]:
+    """Sources the report's own category lacks, beyond those already reported as missing."""
+    if final == classified:
+        return []
+    return [
+        source for source in uncovered(toolbox, submission, final) if source not in gather.missing_sources
+    ]
 
 
 def _assemble(

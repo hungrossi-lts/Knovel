@@ -4,7 +4,7 @@ import pytest
 
 from feedback_agent.config import Settings
 from feedback_agent.llm import StageError
-from feedback_agent.models import Confidence, ContextFact, Flag, ReportStatus, Urgency
+from feedback_agent.models import Category, Confidence, ContextFact, Flag, ReportStatus, Urgency
 from feedback_agent.pipeline import run_pipeline
 from feedback_agent.tools import DataStore
 from feedback_agent.trace import COMMON_KEYS, VOCABULARY, Trace
@@ -107,7 +107,14 @@ def test_anonymous_praise_is_flagged_anonymous_without_losing_confidence():
         ("get_workflow_guideline", {"category": "praise"}),
         ("search_policies", {"query": "feedback praise", "category": "praise"}),
     )
-    draft = GOOD_DRAFT.model_copy(update={"customer_context": [], "references": [], "suggested_actions": []})
+    draft = GOOD_DRAFT.model_copy(
+        update={
+            "category": Category.praise,
+            "customer_context": [],
+            "references": [],
+            "suggested_actions": [],
+        }
+    )
     report, _ = pipeline([PRAISE_LOW, draft], [two, text_msg("done")], submission=ANONYMOUS)
     assert report.flags == [Flag.anonymous_submission] and report.confidence is Confidence.high
 
@@ -336,3 +343,28 @@ def test_an_injection_phrase_in_the_question_asked_is_flagged_too():
     assert Flag.possible_prompt_injection in report.flags
     intake = next(event for event in trace.events if event["kind"] == "intake")
     assert intake["injection_patterns"] == ["ignore_instructions"]
+
+
+def test_a_category_the_report_moves_to_without_its_guideline_is_flagged():
+    draft = GOOD_DRAFT.model_copy(update={"category": Category.feature_request})
+    report, trace = pipeline([BILLING_HIGH, draft], [ALL_THREE, text_msg("done")])
+    assert report.category is Category.feature_request
+    assert report.flags == [Flag.missing_context] and report.confidence is Confidence.low
+    assert "The handling guideline for feature_request was not retrieved." in report.confidence_reasons
+    assert any("from billing_issue to feature_request" in reason for reason in report.confidence_reasons)
+    validation = next(e for e in trace.events if e["kind"] == "validation")
+    assert validation["category_gaps"] == ["guideline", "policy"]
+
+
+def test_a_category_change_backed_by_its_own_guideline_and_policy_raises_nothing_new():
+    both_guidelines = tool_use_msg(
+        ("lookup_customer", {"customer_id": "CUST-1001", "email": None}),
+        ("get_workflow_guideline", {"category": "billing_issue"}),
+        ("get_workflow_guideline", {"category": "churn_risk"}),
+        ("search_policies", {"query": "refund", "category": "billing_issue"}),
+    )
+    draft = GOOD_DRAFT.model_copy(update={"category": AMBIGUOUS.secondary_category})
+    report, trace = pipeline([AMBIGUOUS, draft], [both_guidelines, text_msg("done")])
+    assert report.category is Category.churn_risk and report.flags == [Flag.ambiguous_classification]
+    validation = next(e for e in trace.events if e["kind"] == "validation")
+    assert validation["category_gaps"] == []

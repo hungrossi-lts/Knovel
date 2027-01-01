@@ -3,8 +3,9 @@ from pathlib import Path
 import pytest
 
 from feedback_agent.evidence import EvidenceLog
-from feedback_agent.gather import SOURCE_TOOLS, gather_context, required_sources
+from feedback_agent.gather import SOURCE_TOOLS, gather_context, required_sources, uncovered
 from feedback_agent.llm import StageError
+from feedback_agent.models import Category
 from feedback_agent.prompts import GATHER_SYSTEM
 from feedback_agent.tools import DataStore, ToolBox
 from feedback_agent.trace import Trace
@@ -204,3 +205,29 @@ def test_policy_is_still_required_for_praise_when_no_search_ran():
         classification=PRAISE_LOW,
     )
     assert result.missing_sources == ["policy"]
+
+
+OTHER_CATEGORYS_POLICY = tool_use_msg(
+    ("lookup_customer", {"customer_id": "CUST-1001", "email": None}),
+    ("get_workflow_guideline", {"category": "billing_issue"}),
+    ("search_policies", {"query": "zzqx", "category": "feature_request"}),
+)
+
+
+def test_a_policy_for_another_category_does_not_cover_the_classified_one():
+    result, llm, box = run([OTHER_CATEGORYS_POLICY, text_msg("done"), text_msg("still done")])
+    assert box.evidence.ids_from({"search_policies"}) == {"POL-FEATURE-01"}
+    assert result.missing_sources == ["policy"] and result.nudged is True
+    assert "policy that applies to billing_issue" in llm.calls[2][3][-1]["content"]
+
+
+def test_the_nudge_can_fetch_a_policy_for_the_classified_category():
+    right = tool_use_msg(("search_policies", {"query": "refund", "category": "billing_issue"}))
+    result, _, _ = run([OTHER_CATEGORYS_POLICY, text_msg("done"), right, text_msg("now done")])
+    assert result.missing_sources == [] and result.nudged is True
+
+
+def test_uncovered_sources_can_be_checked_again_for_another_category():
+    _, _, box = run([ALL_THREE, text_msg("done")])
+    assert uncovered(box, KNOWN_CUSTOMER, Category.billing_issue) == []
+    assert uncovered(box, KNOWN_CUSTOMER, Category.feature_request) == ["guideline", "policy"]

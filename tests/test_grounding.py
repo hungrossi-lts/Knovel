@@ -6,6 +6,7 @@ from feedback_agent.gather import GatherResult
 from feedback_agent.grounding import (
     DENIED_LOOKUP_REASON,
     GroundingResult,
+    category_change_reasons,
     collect_flags,
     final_confidence,
     injection_reasons,
@@ -204,5 +205,21 @@ def test_a_gather_loop_cut_off_by_the_turn_cap_is_flagged_as_missing_context():
 def test_each_missing_source_gets_a_reason_that_names_it():
     reasons = missing_reasons(["customer", "guideline", "policy"], Category.billing_issue)
     assert len(reasons) == 3 and "billing_issue" in reasons[1]
-    assert "customer" in reasons[0] and "policy" in reasons[2]
+    assert "customer" in reasons[0]
+    assert reasons[2] == "No company policy that applies to billing_issue was retrieved."
     assert missing_reasons([], Category.billing_issue) == []
+
+
+def test_sources_missing_for_the_reports_own_category_raise_missing_context():
+    clean = GroundingResult(GOOD_DRAFT, [], [])
+    flags = collect_flags(BILLING_HIGH, GATHER_OK, [], clean, KNOWN_CUSTOMER, category_gaps=["guideline"])
+    assert flags == [Flag.missing_context]
+
+
+def test_a_category_change_with_gaps_is_explained_and_one_without_is_not():
+    reasons = category_change_reasons(["guideline"], Category.billing_issue, Category.feature_request)
+    assert reasons == [
+        "The report moved the category from billing_issue to feature_request after context was gathered.",
+        "The handling guideline for feature_request was not retrieved.",
+    ]
+    assert category_change_reasons([], Category.billing_issue, Category.feature_request) == []

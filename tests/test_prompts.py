@@ -64,9 +64,10 @@ def test_coverage_nudge_names_what_is_missing():
     assert "lookup_customer" not in nudge
 
 
-def test_coverage_nudge_names_the_category_whose_guideline_is_wanted():
-    assert "billing_issue" in coverage_nudge(["guideline"], Category.billing_issue)
-    assert "billing_issue" not in coverage_nudge(["policy"], Category.billing_issue)
+def test_coverage_nudge_names_the_category_whose_guideline_and_policy_are_wanted():
+    assert "guideline for billing_issue" in coverage_nudge(["guideline"], Category.billing_issue)
+    assert "policy that applies to billing_issue" in coverage_nudge(["policy"], Category.billing_issue)
+    assert "billing_issue" not in coverage_nudge(["customer"], Category.billing_issue)
 
 
 def test_every_angle_bracket_in_feedback_is_escaped_whatever_the_spelling():

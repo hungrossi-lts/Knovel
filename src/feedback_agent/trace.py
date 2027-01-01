@@ -61,6 +61,7 @@ VOCABULARY: dict[str, frozenset[str]] = {
             "notes",
             "category",
             "classifier_category",
+            "category_gaps",
             "model_confidence",
             "final_confidence",
         }

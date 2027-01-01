@@ -42,9 +42,20 @@ def missing_reasons(missing: list[str], category: Category) -> list[str]:
     reasons = {
         "customer": "The submitting customer's record was never looked up.",
         "guideline": f"The handling guideline for {category.value} was not retrieved.",
-        "policy": "No company policy was retrieved.",
+        "policy": f"No company policy that applies to {category.value} was retrieved.",
     }
     return [reasons[source] for source in missing]
+
+
+def category_change_reasons(gaps: list[str], classified: Category, final: Category) -> list[str]:
+    """Why a report that changed category is short of context: the sources were gathered for the
+    classifier's category, and these are the ones the report's own category still lacks."""
+    if not gaps:
+        return []
+    moved = (
+        f"The report moved the category from {classified.value} to {final.value} after context was gathered."
+    )
+    return [moved, *missing_reasons(gaps, final)]
 
 
 DENIED_LOOKUP_REASON = (
@@ -140,13 +151,14 @@ def collect_flags(
     injection_hits: list[str],
     grounding: GroundingResult,
     submission: FeedbackSubmission,
+    category_gaps: list[str] | None = None,
 ) -> list[Flag]:
     anonymous = not (submission.customer_id or submission.email)
     raised = {
         Flag.ambiguous_classification: is_ambiguous(classification),
         Flag.customer_not_found: gather.customer_found is False and not anonymous,
         Flag.anonymous_submission: anonymous,
-        Flag.missing_context: bool(gather.missing_sources) or gather.capped,
+        Flag.missing_context: bool(gather.missing_sources or category_gaps) or gather.capped,
         Flag.tool_failure: bool(gather.tool_failures),
         Flag.ungrounded_reference: bool(grounding.stripped_ids),
         Flag.possible_prompt_injection: bool(injection_hits or gather.denied_tools),

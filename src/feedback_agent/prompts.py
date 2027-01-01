@@ -217,7 +217,10 @@ def coverage_nudge(missing: list[str], category: Category) -> str:
     wanted = {
         "customer": "the record of the customer who submitted this feedback",
         "guideline": f"the workflow guideline for {category.value}",
-        "policy": "at least one company policy (if a search returned nothing, try other keywords)",
+        "policy": (
+            f"a company policy that applies to {category.value} "
+            "(search with that category; if nothing comes back, try other keywords)"
+        ),
     }
     asks = "; ".join(f"{wanted[source]} (call {SOURCE_TOOLS[source]})" for source in missing)
     return (
