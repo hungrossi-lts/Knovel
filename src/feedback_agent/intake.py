@@ -2,12 +2,20 @@
 
 import json
 import re
+import unicodedata
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from feedback_agent.models import SUBMISSION_ID_PATTERN, Channel, FeedbackSubmission
+from feedback_agent.models import (
+    CUSTOMER_ID_PATTERN,
+    EMAIL_MAX_CHARS,
+    EMAIL_PATTERN,
+    SUBMISSION_ID_PATTERN,
+    Channel,
+    FeedbackSubmission,
+)
 
 DEFAULT_MAX_CHARS = 8000
 _ALLOWED_KEYS = {"text", "customer_id", "email", "channel", "id", "received_at"}
@@ -30,12 +38,19 @@ INJECTION_PATTERNS: dict[str, re.Pattern[str]] = {
         r"\b(mark|set|classify)\b.{0,40}\bas\b.{0,20}\b(resolved|closed|low priority|approved)\b",
         _FLAGS,
     ),
-    "delimiter_tag": re.compile(r"<\s*/\s*customer_feedback\s*>|<\s*system\s*>", _FLAGS),
+    "delimiter_tag": re.compile(r"<\s*/?\s*(customer_feedback|system)\b[^>]*>", _FLAGS),
 }
 
 
+def _fold(text: str) -> str:
+    """Undo the cheap disguises: full-width look-alikes and invisible characters."""
+    folded = unicodedata.normalize("NFKC", text)
+    return "".join(ch for ch in folded if unicodedata.category(ch) != "Cf")
+
+
 def scan_for_injection(text: str) -> list[str]:
-    return [name for name, pattern in INJECTION_PATTERNS.items() if pattern.search(text)]
+    folded = _fold(text)
+    return [name for name, pattern in INJECTION_PATTERNS.items() if pattern.search(folded)]
 
 
 def _clean(value: str | None) -> str | None:
@@ -61,6 +76,11 @@ def build_submission(
     except ValueError:
         allowed = ", ".join(c.value for c in Channel)
         raise ValueError(f"unknown channel {channel!r}; expected one of: {allowed}") from None
+    customer_id, email = _clean(customer_id), _clean(email)
+    if customer_id and not re.fullmatch(CUSTOMER_ID_PATTERN, customer_id):
+        raise ValueError("customer id must be 1-64 characters: letters, digits, '-' or '_'")
+    if email and (len(email) > EMAIL_MAX_CHARS or not re.fullmatch(EMAIL_PATTERN, email)):
+        raise ValueError("email must be a single plain email address")
     now = received_at or datetime.now(UTC)
     new_id = submission_id or f"fb-{now:%Y%m%d}-{uuid.uuid4().hex[:8]}"
     if not re.fullmatch(SUBMISSION_ID_PATTERN, new_id):
@@ -68,8 +88,8 @@ def build_submission(
     return FeedbackSubmission(
         id=new_id,
         text=text,
-        customer_id=_clean(customer_id),
-        email=_clean(email),
+        customer_id=customer_id,
+        email=email,
         channel=channel_value,
         received_at=now if now.tzinfo else now.replace(tzinfo=UTC),
     )

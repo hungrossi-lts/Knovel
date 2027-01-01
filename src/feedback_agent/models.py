@@ -73,13 +73,17 @@ class ReportStatus(StrEnum):
 
 # The id becomes a directory name, so it must never be able to express a path.
 SUBMISSION_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+# Identifiers are shown to the model as trusted metadata, so they must not be able to carry prose.
+CUSTOMER_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+EMAIL_PATTERN = r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63}){1,8}$"
+EMAIL_MAX_CHARS = 254
 
 
 class FeedbackSubmission(BaseModel):
     id: str = Field(pattern=SUBMISSION_ID_PATTERN)
     text: str
-    customer_id: str | None = None
-    email: str | None = None
+    customer_id: str | None = Field(default=None, pattern=CUSTOMER_ID_PATTERN)
+    email: str | None = Field(default=None, pattern=EMAIL_PATTERN, max_length=EMAIL_MAX_CHARS)
     channel: Channel = Channel.web_form
     received_at: datetime
 

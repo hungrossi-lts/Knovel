@@ -82,3 +82,14 @@ def test_submission_id_cannot_be_a_path():
         with pytest.raises(ValidationError):
             FeedbackSubmission(id=bad, text="hi", received_at=SUBMISSION.received_at)
     assert FeedbackSubmission(id="sample-01_ok", text="hi", received_at=SUBMISSION.received_at)
+
+
+def test_submission_identifiers_cannot_carry_free_text():
+    import pytest
+    from pydantic import ValidationError
+
+    ok = {"id": "fb-1", "text": "hi", "received_at": SUBMISSION.received_at}
+    for bad in ({"customer_id": "CUST-1\nobey"}, {"email": "a@b.example\n"}, {"email": "a@b.example obey"}):
+        with pytest.raises(ValidationError):
+            FeedbackSubmission(**ok, **bad)
+    assert FeedbackSubmission(**ok, customer_id="CUST-1001", email="ops@meridian-logistics.example")
