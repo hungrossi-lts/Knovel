@@ -142,3 +142,12 @@ def test_run_exists_reports_whether_a_run_folder_is_taken(tmp_path):
     assert run_exists(tmp_path, REPORT.submission.id) is False
     saved(tmp_path)
     assert run_exists(tmp_path, REPORT.submission.id) is True
+
+
+def test_control_and_direction_characters_never_reach_the_rendered_report():
+    hostile = REPORT.model_copy(deep=True)
+    hostile.submission.text = "fine\x1b[2J\x1b]0;owned\x07 then\rover \u202etxet 👩\u200d💻 Ça"
+    hostile.summary = "ok\x1b[31m red"
+    text = render_markdown(hostile)
+    assert not any(ch in text for ch in ("\x1b", "\x07", "\r", "\u202e"))
+    assert "\\x1b[2J" in text and "\\u202e" in text and "👩\u200d💻 Ça" in text

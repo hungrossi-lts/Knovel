@@ -141,3 +141,9 @@ def test_override_and_reject_through_the_cli(tmp_path, sample_file, capsys):
     override = ["review", "override", "sample-01", "--reviewer", "dana", "--action", "Escalate to finance"]
     assert main([*override, *runs]) == 0
     assert "overridden" in capsys.readouterr().out
+
+
+def test_error_messages_cannot_carry_terminal_escapes(tmp_path, capsys):
+    assert main(["run", "--file", str(tmp_path / "a\x1b[2Jb.json"), "--runs-dir", str(tmp_path / "r")]) == 2
+    err = capsys.readouterr().err
+    assert "\x1b" not in err and err.startswith("error: ")

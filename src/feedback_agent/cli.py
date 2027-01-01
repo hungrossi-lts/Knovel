@@ -15,7 +15,7 @@ from feedback_agent.pipeline import run_pipeline
 from feedback_agent.review import decide, list_pending
 from feedback_agent.runs import ReportNotFound, RunExists, load_report, render_markdown, run_exists, save_run
 from feedback_agent.tools import TOOL_DEFINITIONS, DataSourceError, DataStore
-from feedback_agent.trace import Trace
+from feedback_agent.trace import Trace, visible
 
 LLMFactory = Callable[[Settings, Trace, frozenset[str]], Any]
 
@@ -184,5 +184,5 @@ def main(argv: list[str] | None = None, llm_factory: LLMFactory | None = None) -
 
         return main_eval(args, factory, _settings(args))
     except (ValueError, ReportNotFound, RunExists, DataSourceError) as err:
-        print(f"error: {' '.join(str(err).split())}", file=sys.stderr)
+        print(f"error: {visible(' '.join(str(err).split()))}", file=sys.stderr)
         return EXIT_BAD_INPUT

@@ -24,12 +24,20 @@ def _format(event: dict[str, Any]) -> str:
         for key, value in event.items()
         if key not in {"seq", "at", "kind"} and value not in (None, "", [], {})
     )
-    return _visible(f"[{event['seq']:02d}] {event['kind']:<11} {details}".rstrip())
+    return visible(f"[{event['seq']:02d}] {event['kind']:<11} {details}".rstrip())
 
 
-def _visible(text: str) -> str:
-    """Escape control and invisible characters so untrusted text cannot drive a terminal."""
-    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in text)
+# Zero-width joiners hold emoji and several scripts together and cannot drive a terminal.
+_HARMLESS_INVISIBLES = frozenset("\u200c\u200d")
+
+
+def visible(line: str) -> str:
+    """One line of untrusted text made safe to show: control, escape and text-direction characters
+    are written out as visible escapes, so they can neither drive a terminal nor reorder text."""
+    return "".join(
+        c if c.isprintable() or c in _HARMLESS_INVISIBLES else c.encode("unicode_escape").decode("ascii")
+        for c in line
+    )
 
 
 class Trace:

@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from feedback_agent.models import SUBMISSION_ID_PATTERN, FeedbackReport
-from feedback_agent.trace import Trace
+from feedback_agent.trace import Trace, visible
 
 REPORT_JSON = "report.json"
 REPORT_MD = "report.md"
@@ -201,4 +201,6 @@ def render_markdown(report: FeedbackReport) -> str:
     lines = [*header, ""]
     for section in sections:
         lines.extend(section)
-    return "\n".join(lines).rstrip() + "\n"
+    # Feedback is shown verbatim, so every line is made safe to print or `cat` on the way out.
+    safe = [visible(line) for line in "\n".join(lines).rstrip().split("\n")]
+    return "\n".join(safe) + "\n"
