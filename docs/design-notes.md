@@ -36,8 +36,9 @@ simple enough to hold in one's head.
 - Web UI, database, authentication, deployment.
 - Vector store or embeddings. Ten-odd policy entries do not justify one.
 - An agent framework, multi-agent set-up, async, or streaming.
-- Multi-turn clarification with the customer, and batch roll-ups (two of the
-  optional bonus items).
+- Batch roll-ups (an optional bonus item). Multi-turn clarification with the
+  customer was on this list at first. It was built later in a form where the
+  officer asks and records the reply; see the human-in-the-loop amendment below.
 - A record/replay mode for running without an API key. Committed sample runs
   cover reviewers who do not want to spend tokens.
 
@@ -374,7 +375,8 @@ written before the code they cover.
 - Confidence as three labels, with a code-set ceiling.
 - Urgency may be raised, never lowered, at report time.
 - After one follow-up, a missing source is flagged rather than fetched by code.
-- Bonus items: injection guardrail and eval harness; the other two skipped.
+- Bonus items: injection guardrail and eval harness at first, officer-mediated
+  clarification added later; batch roll-up skipped.
 - Server-side refusal fallback enabled on model calls, so a refusal on abusive
   text is retried on a fallback model before the stage is failed. Can be dropped.
 - Fictional subscription-software company for the mock data.
@@ -602,3 +604,39 @@ follow-up of sample 03 was made again after the fixes, with the same category,
 urgency and flag.
 
 All three diagrams show both loops as dashed arrows leaving the officer.
+
+## Amendment: relevant policies and category changes (2027-01-01)
+
+A second read of the finished system found two places where a report could look
+better supported than it was.
+
+**A policy for the wrong category counted.** The coverage check accepted any
+policy record. `search_policies` also returns the policies listed for whatever
+category the model asks about, so a search for another category satisfied the
+check. Now a policy counts only when the company's own data lists it for the
+classified category, the same rule the guideline already followed. The follow-up
+message names the category. The search itself is unchanged: for nine policies,
+"the policies listed for this category" is a fair answer, and the free text only
+ranks them.
+
+**The report stage could change the category unchecked.** Context is gathered
+for the classifier's category. The report stage may settle on another one, which
+is expected when the classifier names two candidates, but nothing checked that
+the new category's guideline and policy had been retrieved. Now coverage is
+checked again for the report's category when it differs. Anything missing raises
+`missing_context`, caps confidence at `low`, and the reason names both
+categories. The `validation` trace event records the result as `category_gaps`.
+
+Both were written test first. No system prompt or tool definition changed, so
+the prompt version is still `85c3bd588556`.
+
+**Checked against the committed runs without calling the model.** Each of the 36
+committed traces holds the classifier's category, the report's category and
+every record the tools returned, which is everything the two rules read. All 36
+were re-judged under the new rules and none changes its verdict. In none of them
+did the report stage change the category, so the second rule is shown only by
+unit tests. The committed traces predate `category_gaps` and do not carry it.
+
+An earlier results file from the first classification-only eval,
+`samples/eval-results.txt`, was removed: nothing linked to it and the two full
+runs replace it.

@@ -1,8 +1,0 @@
-Items: 15
-Category correct:         14/15 (93%)
-Urgency exact:            15/15 (100%)
-Urgency within one level: 15/15 (100%)
-Failed items:             0/15 (0%)
-
-Misses:
-  e14: expected praise/low, got other/low
