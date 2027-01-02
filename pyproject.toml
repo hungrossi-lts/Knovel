@@ -3,7 +3,7 @@ name = "feedback-agent"
 version = "0.1.0"
 description = "Agentic triage of customer feedback into grounded, reviewable reports"
 readme = "README.md"
-authors = [{ name = "Hugo" }]
+authors = [{ name = "Hung Pham Quang" }]
 requires-python = ">=3.12"
 dependencies = [
     "anthropic>=2.25.0",

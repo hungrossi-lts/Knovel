@@ -12,9 +12,12 @@ lookups and sees the results before choosing again. Classification runs first
 as its own step, so ambiguity is visible before any lookup and steers which
 guideline is fetched.
 
-Two alternatives lost. Always calling every tool is not an agent and cannot
+Three alternatives lost. Always calling every tool is not an agent and cannot
 follow up on what it finds. A free ReAct agent owning the whole flow can skip
-the policy lookup or stop early, and is hard to test. There is no framework:
+the policy lookup or stop early, and is hard to test. Several agents handing
+work to each other would add hand-offs to debug and nothing else: one message
+and three small sources fit in a single context, and no part of the work is
+independent enough to split. There is no framework:
 the loop is one short function over the SDK, and a framework would hide the
 part this exercise is about.
 
