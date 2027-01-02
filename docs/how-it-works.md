@@ -40,7 +40,7 @@ set of test cases with known answers is scored against it. The picture under
 | 6. A person decides | The report waits in a queue until a support officer approves it, replaces the suggested action or rejects it | A support officer | The system sends nothing to the customer and changes no account. The decision is recorded with who made it and when |
 | 6a. Ask the customer | When the report is unsure, the officer puts a question to the customer and records the reply. The feedback is triaged again with the question and the reply, and the new report replaces the first | A support officer, then steps 1 to 5 again | The officer asks, not the system. The reply is treated like the feedback itself: wrapped as data and screened for hidden instructions. The first report is kept and points at the one that replaced it |
 | 6b. Correct the AI | When the report is wrong, the officer records what the topic and urgency should have been. Each correction becomes a test case for the evaluation | A support officer | No prompt changes on its own. A person reads the evaluation result and decides what to change |
-| If an AI step fails | The run stops and saves a report marked "needs manual triage" with the customer's words, what was already worked out and the error | Fixed rules in code | Feedback is never lost and nothing is guessed. Such a report cannot be approved, only overridden or rejected |
+| If an AI step fails | The run stops and saves a report marked "needs manual triage" with the customer's words, the classification if the run got that far, and the error | Fixed rules in code | Feedback is never lost and nothing is guessed. Such a report cannot be approved, only overridden or rejected |
 
 ## The context-gathering loop
 
@@ -113,7 +113,7 @@ report leaves `pending_review` is a person's decision.
 | Ambiguous classification | Both categories are carried into the report, confidence is capped at `low`, a clarifying question is added. Once the officer has the answer, `review reply` triages again with it | [sample 03](../samples/runs/sample-03-ambiguous/report.md) and its [follow-up](../samples/runs/sample-03-ambiguous-r1/report.md) |
 | No matching customer | The tool returns `found: false` as a normal result. The report says the customer is unknown, leaves customer context empty and suggests identifying them | [sample 02](../samples/runs/sample-02-unknown-customer/report.md) |
 | A tool call fails | The error goes back to the model as an error result so it can carry on; the run is flagged and confidence capped | [sample 05](../samples/runs/sample-05-tool-failure/trace.txt), run with `--fail-tool search_policies` |
-| A model call fails, is refused or is cut off | The SDK retries transient errors itself. If the stage still fails, the run saves a `needs_manual_triage` report holding the feedback, the classification and flags already worked out, and the error. Nothing is dropped | [This run](../samples/failed-stage/sample-01-happy-path/report.md) of sample 01's input, made with `--fail-stage report`; output below |
+| A model call fails, is refused or is cut off | The SDK retries transient errors itself. If the stage still fails, the run saves a `needs_manual_triage` report holding the feedback, the classification and flags already worked out, and the error. Records already looked up are not copied into that report; they stay in the run's trace | [This run](../samples/failed-stage/sample-01-happy-path/report.md) of sample 01's input, made with `--fail-stage report`; output below |
 | Output does not match the schema | One resend, then treated as a stage failure | unit tests |
 | The agent skips a source, fetches the guideline for another category, or its policy search finds nothing | Calling a tool is not enough: code checks what came back. The customer lookup must have answered (`found: false` counts), the guideline for the classified category must be among the records, and so must at least one policy the company lists for that category. A policy returned for some other category does not count. The model gets one follow-up naming what is missing; if it is still missing, the report is flagged `missing_context`, capped at `low` confidence, and says which source is absent. Two exceptions: a source whose tool raised is reported as `tool_failure` instead, and an empty policy search is accepted when the company has no policy for that category (praise, in the sample data) | unit tests |
 | The report stage settles on a category other than the classifier's | Context was gathered for the classifier's category, so coverage is checked again for the report's. If that category's guideline or a policy for it was not retrieved, the report is flagged `missing_context`, capped at `low` confidence, and the reason names both categories and what is absent. When the classifier named two candidates and both guidelines were fetched, the change passes | unit tests |
@@ -159,14 +159,16 @@ A run with no credentials (real output, trimmed):
 
 ```text
 $ uv run feedback-agent run --text "I was charged twice this month" --customer-id CUST-1001
-[01] intake      submission_id=fb-20270101-f509b8a8  channel=web_form  has_customer_identifier=true  chars=30
-[02] stage_start stage=classify
-[03] llm_call    stage=classify  error=authentication failed: no working Claude credentials  duration_ms=7
-[04] stage_end   stage=classify  ok=false  duration_ms=7
-[05] error       stage=classify  reason=authentication failed: no working Claude credentials
-Saved to runs/fb-20270101-f509b8a8
+[01] run_start   model=claude-opus-5-6  prompt_version=85c3bd588556
+[02] intake      submission_id=fb-20270102-e848a1a8  channel=web_form  has_customer_identifier=true  chars=30
+[03] stage_start stage=classify
+[04] llm_call    stage=classify  error=authentication failed: no working Claude credentials  duration_ms=6
+[05] stage_end   stage=classify  ok=false  duration_ms=6
+[06] error       stage=classify  reason=authentication failed: no working Claude credentials
+[07] run_summary status=needs_manual_triage  confidence=low  llm_calls=1  tool_calls=0  tool_errors=0  input_tokens=0  output_tokens=0  duration_ms=63
+Saved to runs/fb-20270102-e848a1a8
 No working Claude credentials. Run: ant auth login   # or set ANTHROPIC_API_KEY
-# Feedback report fb-20270101-f509b8a8
+# Feedback report fb-20270102-e848a1a8
 
 - Status: `needs_manual_triage`
 - Error: classify: authentication failed: no working Claude credentials
@@ -325,7 +327,7 @@ if the code writes anything that is not on it. A real record is here:
 |---|---|---|
 | A. Test cases | Feedback messages, each with the answer a careful officer would expect. More come from support officers: a report an officer corrects becomes a new case | The expected answers were written down before the system was run on them |
 | B. Run every case | One command sends every case through the system | It calls the live AI model. Only the company records are mock data |
-| C. The real system | Each case goes through the same six steps as the flow picture above | It is the same code a customer's feedback would go through |
+| C. The real system | Each case goes through steps 1 to 5 of the flow picture above; step 6 is a person and is not part of a test | It is the same code a customer's feedback would go through |
 | D. Score the result | Code compares each report with the expected answer on six measures | Flags must match exactly: a missing warning and an unexpected one both count as a miss |
 | E. Compare with last run | The new results are set beside the previous run, case by case | The command ends with an error if a case that used to pass no longer does |
 | F. The team decides | One scorecard, plus the list of cases that changed | Any miss can be opened and read step by step in its run record |
@@ -455,6 +457,7 @@ behind them is mock. What each run is scored on:
 |---|---|
 | Category correct | The category in the final report, against the label |
 | Urgency exact | The urgency in the final report, against the label |
+| Urgency within one level | The urgency is the labelled level or the one next to it |
 | Flags as labelled | Exactly the expected flags, allowing `ambiguous_classification` on the borderline items |
 | Grounding clean | No citation had to be removed by the grounding check |
 | Required citations | The report cites every record id the label names |
@@ -470,8 +473,9 @@ Against samples/eval-full/results.jsonl:
 ```
 
 One borderline item's answer moved between the runs and no passing item broke,
-so the command exited with status 0. No label and no prompt was changed after
-any run.
+so the command exited with status 0. No label was changed between the runs, and
+both used the same system prompts and tool definitions. One follow-up message
+was reworded between them, as the list below says.
 
 What this evaluation does not show:
 
@@ -490,9 +494,9 @@ What this evaluation does not show:
   failure path is shown only by unit tests.
 - After both runs the check was tightened again: a policy counts only when the
   company lists it for the category, and a category the report stage changes is
-  checked again. No run was repeated for this. Every committed trace was
+  checked again. No run was repeated for this. Every trace committed by then was
   re-judged under the new rules instead, and no verdict changed
   ([design notes](design-notes.md#amendment-relevant-policies-and-category-changes-2027-01-01)).
-- Across the 36 committed runs no citation had to be removed, no lookup was
+- Across the 37 committed runs no citation had to be removed, no lookup was
   refused and the report stage never changed the category. Those three checks
   are therefore shown only by unit tests against a fake model client.

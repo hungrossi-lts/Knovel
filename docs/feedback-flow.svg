@@ -1338,8 +1338,8 @@ opened. The complete license is preserved in
         <text x="776.8" y="646" class="t-messagebus" font-size="8" text-anchor="middle">AI calls, lookups, checks, cost</text>
         </g>
 
-        <g id="node-evaluation" data-node-id="evaluation" data-node-label="Evaluation" tabindex="0" role="button" aria-label="Focus Evaluation, test cases, plus officer corrections, Recorded and measured" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="test cases, plus officer corrections" data-node-tag="known answers, scored every run" data-node-context="Recorded and measured">
-          <title>Evaluation · test cases, plus officer corrections · Recorded and measured · known answers, scored every run</title>
+        <g id="node-evaluation" data-node-id="evaluation" data-node-label="Evaluation" tabindex="0" role="button" aria-label="Focus Evaluation, test cases, plus officer corrections, Recorded and measured" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="test cases, plus officer corrections" data-node-tag="known answers, scored on request" data-node-context="Recorded and measured">
+          <title>Evaluation · test cases, plus officer corrections · Recorded and measured · known answers, scored on request</title>
           <rect x="903.5999999999999" y="590" width="184" height="68" rx="8" class="c-mask"/>
           <rect x="903.5999999999999" y="590" width="184" height="68" rx="8" class="c-cloud" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-13;" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(909.5999999999999 596) scale(0.6875)">
@@ -1347,7 +1347,7 @@ opened. The complete license is preserved in
           </g>
           <text data-node-label="" x="995.5999999999999" y="611" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Evaluation</text>
           <text x="995.5999999999999" y="628" class="t-muted" font-size="8" text-anchor="middle">test cases, plus officer corrections</text>
-        <text x="995.5999999999999" y="646" class="t-cloud" font-size="8" text-anchor="middle">known answers, scored every run</text>
+        <text x="995.5999999999999" y="646" class="t-cloud" font-size="8" text-anchor="middle">known answers, scored on request</text>
         </g>
 
         <!-- Edge labels -->

@@ -34,7 +34,7 @@ simple enough to hold in one's head.
 ## Non-goals
 
 - Web UI, database, authentication, deployment.
-- Vector store or embeddings. Ten-odd policy entries do not justify one.
+- Vector store or embeddings. Nine policy entries do not justify one.
 - An agent framework, multi-agent set-up, async, or streaming.
 - Batch roll-ups (an optional bonus item). Multi-turn clarification with the
   customer was on this list at first. It was built later in a form where the
@@ -636,8 +636,8 @@ Both were written test first. No system prompt or tool definition changed, so
 the prompt version is still `85c3bd588556`.
 
 **Checked against the committed runs without calling the model.** Each of the 36
-committed traces holds the classifier's category, the report's category and
-every record the tools returned, which is everything the two rules read. All 36
+traces committed at that point holds the classifier's category, the report's
+category and every record the tools returned, which is everything the two rules read. All 36
 were re-judged under the new rules and none changes its verdict. In none of them
 did the report stage change the category, so the second rule is shown only by
 unit tests. The committed traces predate `category_gaps` and do not carry it.

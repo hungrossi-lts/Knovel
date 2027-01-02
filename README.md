@@ -2,9 +2,9 @@
 
 A small agent that takes one piece of customer feedback, classifies it, looks up
 the customer, the support workflow and the company policy through tool calls,
-and writes a report a support officer can act on. Every fact in the report
-points at a record the agent actually retrieved, and nothing is done to a
-customer's account without a person approving it.
+and writes a report a support officer can act on. Every customer fact and
+reference in the report cites a record the agent actually retrieved, and nothing
+is done to a customer's account without a person approving it.
 
 Technical assessment submission by Hung Pham Quang, 1 January 2027.
 
@@ -37,7 +37,8 @@ red is the fallback and grey is a person.
   and the ceiling of any flag raised (unclear category, unknown customer, failed
   tool, missing source, suspected injection). The report lists each reason.
 - **A failed stage still ends in a report.** It is marked `needs_manual_triage`
-  and keeps the customer's words, what was already worked out and the error.
+  and keeps the customer's words, the classification if the run got that far,
+  and the error.
 - **People close two loops** (the two dashed arrows out of Human review). An
   officer can put a question to the customer and run triage again with the
   reply, and can record the right answer, which becomes a test case. Neither

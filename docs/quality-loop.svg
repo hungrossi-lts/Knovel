@@ -1199,8 +1199,8 @@ opened. The complete license is preserved in
         <text x="248" y="399.9" class="t-frontend" font-size="8" text-anchor="middle">real model, mock data</text>
         </g>
 
-        <g id="node-score" data-node-id="score" data-node-label="D. Score the result" tabindex="0" role="button" aria-label="Focus D. Score the result, against the known answers, Evaluation harness" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="against the known answers" data-node-tag="6 measures, exact match" data-node-context="Evaluation harness">
-          <title>D. Score the result · against the known answers · Evaluation harness · 6 measures, exact match</title>
+        <g id="node-score" data-node-id="score" data-node-label="D. Score the result" tabindex="0" role="button" aria-label="Focus D. Score the result, against the known answers, Evaluation harness" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="against the known answers" data-node-tag="six measures per case" data-node-context="Evaluation harness">
+          <title>D. Score the result · against the known answers · Evaluation harness · six measures per case</title>
           <rect x="513.2" y="338" width="130" height="68" rx="8" class="c-mask"/>
           <rect x="513.2" y="338" width="130" height="68" rx="8" class="c-frontend" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-8;" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(519.2 344) scale(0.6875)">
@@ -1211,7 +1211,7 @@ opened. The complete license is preserved in
           </g>
           <text data-node-label="" x="578.2" y="371.9" class="t-primary" font-size="10.7" font-weight="600" text-anchor="middle">D. Score the result</text>
           <text x="578.2" y="386.8" class="t-muted" font-size="8" text-anchor="middle">against the known answers</text>
-        <text x="578.2" y="399.6" class="t-frontend" font-size="8" text-anchor="middle">6 measures, exact match</text>
+        <text x="578.2" y="399.6" class="t-frontend" font-size="8" text-anchor="middle">six measures per case</text>
         </g>
 
         <g id="node-compare" data-node-id="compare" data-node-label="E. Compare with last run" tabindex="0" role="button" aria-label="Focus E. Compare with last run, case by case, Evaluation harness" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="case by case" data-node-tag="fails if a passing case breaks" data-node-context="Evaluation harness">
@@ -1227,15 +1227,15 @@ opened. The complete license is preserved in
         <text x="760.2" y="399.2" class="t-frontend" font-size="8" text-anchor="middle">fails if a passing case breaks</text>
         </g>
 
-        <g id="node-pipeline" data-node-id="pipeline" data-node-label="C. The real system" tabindex="0" role="button" aria-label="Focus C. The real system, the same six steps, Triage system" aria-pressed="false" data-node-kind="backend" data-node-sublabel="the same six steps" data-node-tag="same code a customer gets" data-node-context="Triage system">
-          <title>C. The real system · the same six steps · Triage system · same code a customer gets</title>
+        <g id="node-pipeline" data-node-id="pipeline" data-node-label="C. The real system" tabindex="0" role="button" aria-label="Focus C. The real system, the same five steps, Triage system" aria-pressed="false" data-node-kind="backend" data-node-sublabel="the same five steps" data-node-tag="same code a customer gets" data-node-context="Triage system">
+          <title>C. The real system · the same five steps · Triage system · same code a customer gets</title>
           <rect x="344.2" y="464" width="130" height="68" rx="8" class="c-mask"/>
           <rect x="344.2" y="464" width="130" height="68" rx="8" class="c-backend" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-6;" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(350.2 470) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
           <text data-node-label="" x="409.2" y="498.2" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">C. The real system</text>
-          <text x="409.2" y="513.1" class="t-muted" font-size="8" text-anchor="middle">the same six steps</text>
+          <text x="409.2" y="513.1" class="t-muted" font-size="8" text-anchor="middle">the same five steps</text>
         <text x="409.2" y="525.9" class="t-backend" font-size="8" text-anchor="middle">same code a customer gets</text>
         </g>
 
