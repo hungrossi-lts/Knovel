@@ -1,6 +1,6 @@
 # Design write-up
 
-Hung Pham Quang, 1 January 2027
+Hung Pham Quang, 2 January 2027
 
 ## Why this structure
 
@@ -10,7 +10,8 @@ Only context gathering is open-ended: which records matter depends on the
 message, so that stage is a tool-calling loop in which the model chooses the
 lookups and sees the results before choosing again. Classification runs first
 as its own step, so ambiguity is visible before any lookup and steers which
-guideline is fetched.
+guideline is fetched. That costs one more model call per message; in return
+the category can be tested on its own.
 
 Three alternatives lost. Always calling every tool is not an agent and cannot
 follow up on what it finds. A free ReAct agent owning the whole flow can skip
@@ -35,10 +36,10 @@ becomes an eval case. Neither edits a prompt.
 
 - **Reliability:** runs become idempotent queue jobs with retries and a
   dead-letter path; the degraded report becomes a support ticket.
-- **Cost and latency:** a smaller model for classification, cached system
-  prompts and tool definitions, the batch API for backlogs.
-- **Evaluation:** hundreds of labelled real tickets; grounding, flag and
-  override rates tracked per release.
+- **Cost and latency:** a smaller model to classify, prompt caching, the batch
+  API for backlogs.
+- **Evaluation:** hundreds of labelled real tickets; grounding, flag, override
+  rates per release.
 - **Data:** real customer and policy retrieval, per-tenant access control, PII
   redaction in traces; sender scoping enforced by the data service.
 - **Safety:** the injection scan is only a tripwire. The structural defences

@@ -6,7 +6,7 @@ and writes a report a support officer can act on. Every customer fact and
 reference in the report cites a record the agent actually retrieved, and nothing
 is done to a customer's account without a person approving it.
 
-Technical assessment submission by Hung Pham Quang, 1 January 2027.
+Technical assessment submission by Hung Pham Quang, 2 January 2027.
 
 To assess it in ten minutes, read this page, [DESIGN.md](DESIGN.md) (one page)
 and one of the five sample reports below.
