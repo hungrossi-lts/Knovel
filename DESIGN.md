@@ -1,6 +1,6 @@
 # Design write-up
 
-Hugo, 1 January 2027
+Hung Pham Quang, 1 January 2027
 
 ## Why this structure
 

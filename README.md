@@ -6,7 +6,7 @@ and writes a report a support officer can act on. Every fact in the report
 points at a record the agent actually retrieved, and nothing is done to a
 customer's account without a person approving it.
 
-Technical assessment submission by Hugo, 1 January 2027.
+Technical assessment submission by Hung Pham Quang, 1 January 2027.
 
 - [DESIGN.md](DESIGN.md): the one-page design write-up
 - [docs/how-it-works.md](docs/how-it-works.md): every step in detail, with real output
