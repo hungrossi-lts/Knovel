@@ -1177,7 +1177,7 @@ opened. The complete license is preserved in
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
           <path data-graph-role="automatic-crossover-underlay" d="M 240 76 L 330 76" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="customer" data-edge-to="intake" data-edge-label="feedback, replies" data-edge-key="0" data-edge-id="feedback" data-composition-points="240,76;330,76" data-composition-crossover="halo" data-composition-independent="true" d="M 240 76 L 330 76" class="a-emphasis" data-animate="edge" style="--step: 0;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-edge-from="customer" data-edge-to="intake" data-edge-label="feedback" data-edge-key="0" data-edge-id="feedback" data-composition-points="240,76;330,76" data-composition-crossover="halo" data-composition-independent="true" d="M 240 76 L 330 76" class="a-emphasis" data-animate="edge" style="--step: 0;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
           <path data-graph-role="automatic-crossover-underlay" d="M 445 112 L 445 160" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
@@ -1428,9 +1428,9 @@ opened. The complete license is preserved in
         </g>
 
         <!-- Connection labels -->
-        <g data-edge-from="customer" data-edge-to="intake" data-edge-label="feedback, replies" data-edge-key="0" data-edge-id="feedback">
-          <rect x="239.2" y="56" width="91.6" height="14" rx="3" class="c-mask"/>
-          <text x="285" y="66" class="t-edge-emphasis" font-size="10" font-weight="500" textLength="87.6" lengthAdjust="spacingAndGlyphs" text-anchor="middle">feedback, replies</text>
+        <g data-edge-from="customer" data-edge-to="intake" data-edge-label="feedback" data-edge-key="0" data-edge-id="feedback">
+          <rect x="260.8" y="56" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="285" y="66" class="t-edge-emphasis" font-size="10" font-weight="500" textLength="44.4" lengthAdjust="spacingAndGlyphs" text-anchor="middle">feedback</text>
         </g>
 
 

@@ -38,9 +38,10 @@ red is the fallback and grey is a person.
   tool, missing source, suspected injection). The report lists each reason.
 - **A failed stage still ends in a report.** It is marked `needs_manual_triage`
   and keeps the customer's words, what was already worked out and the error.
-- **People close two loops** (the dashed arrows). An officer can put a question
-  to the customer and run triage again with the reply, and can record the right
-  answer, which becomes a test case. Neither edits a prompt.
+- **People close two loops** (the two dashed arrows out of Human review). An
+  officer can put a question to the customer and run triage again with the
+  reply, and can record the right answer, which becomes a test case. Neither
+  edits a prompt.
 
 ## Quick start
 
@@ -67,8 +68,8 @@ To read the results without spending tokens, open the committed runs below.
 
 ## Sample runs
 
-Six runs against the live model, committed as they came out. The three cases
-the brief asks for are in bold.
+Five sample runs against the live model, plus the follow-up of sample 03,
+committed as they came out. The three cases the brief asks for are in bold.
 
 | Sample | What it shows | Result | Output |
 |---|---|---|---|
@@ -90,7 +91,7 @@ Reports wait in a file-backed queue, a stand-in for a ticketing system. The
 agent proposes and a person decides.
 
 ```bash
-cp -r samples/runs runs   # work on a copy of the committed reports; no model call
+mkdir -p runs && cp -r samples/runs/. runs/   # copy the committed reports; no model call
 uv run feedback-agent review list
 uv run feedback-agent review approve sample-01-happy-path --reviewer dana
 uv run feedback-agent review override sample-05-tool-failure --reviewer dana \

@@ -182,7 +182,7 @@ person decides.
 The commands here need the setup in [Quick start](../README.md#quick-start).
 
 ```bash
-cp -r samples/runs runs   # work on a copy of the committed sample reports; no model call needed
+mkdir -p runs && cp -r samples/runs/. runs/   # copy the committed sample reports; no model call needed
 uv run feedback-agent review list
 uv run feedback-agent review show sample-01-happy-path
 uv run feedback-agent review approve sample-01-happy-path --reviewer dana
