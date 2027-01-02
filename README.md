@@ -190,6 +190,23 @@ customer itself, and it does not learn on its own: corrections become test
 cases, not prompt changes. [DESIGN.md](DESIGN.md) says why and what production
 would need.
 
+## Known limits
+
+Found on a last read of the code, and left as they are:
+
+- **Policy coverage is loose.** Any policy the company tags for the category
+  counts, so a billing complaint that retrieved only the SLA policy passes
+  without the refund policy.
+- **A nudge on the last turn is never sent.** If the model stops on its sixth
+  turn with a source missing, the trace says the nudge fired, but the loop has
+  ended. The report is still flagged `missing_context`.
+- **A refused lookup is always called an injection.** When the agent looks up
+  an id quoted by a sender who gave no identifier, the lookup is rightly
+  refused, but the report is then flagged `possible_prompt_injection`.
+- **A judgement mark can be hidden.** An action the model marked as its own
+  judgement and also gave a source shows only the source in `report.md`; the
+  JSON keeps the mark. Two actions in the committed runs are like this.
+
 ## Use of AI assistance
 
 I built this with Claude Code, Anthropic's coding agent, on the Claude API,

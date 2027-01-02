@@ -32,7 +32,7 @@ set of test cases with known answers is scored against it. The picture under
 
 | Step | What happens | Who does it | What protects the customer |
 |---|---|---|---|
-| 1. Receive and screen | The feedback is recorded exactly as written and scanned for text that tries to give the AI orders | Fixed rules in code | Such text is flagged and reported to the officer. It is never followed |
+| 1. Receive and screen | The feedback is recorded exactly as written and scanned for text that tries to give the AI orders | Fixed rules in code | Text that matches a few known phrasings is flagged for the officer. The scan misses other wordings and can flag an ordinary message. The feedback reaches the AI as data inside tags, and nothing it suggests is done without an officer |
 | 2. Classify | The AI names the topic, how urgent it is and the customer's tone | AI model | If it is torn between two topics it says so, and the report is marked as uncertain |
 | 3. Gather the facts | The AI chooses what to look up: the customer's record and history, the guideline for this kind of case, and the policies that apply | AI model, inside limits set in code | At most six rounds. It can open only the record of the customer who wrote in. The report is flagged unless the customer lookup answered, and both the guideline for this kind of case and a policy that applies to it were retrieved |
 | 4. Write the report | A summary, the customer's situation, the rules that apply and suggested next actions | AI model | Every fact must name the record it came from. A suggestion with no record behind it is labelled as the agent's own judgement |
@@ -118,7 +118,7 @@ report leaves `pending_review` is a person's decision.
 | A model call fails, is refused or is cut off | The SDK retries transient errors itself. If the stage still fails, the run saves a `needs_manual_triage` report holding the feedback, the classification and flags already worked out, and the error. Records already looked up are not copied into that report; they stay in the run's trace | [This run](../samples/failed-stage/sample-01-happy-path/report.md) of sample 01's input, made with `--fail-stage report`; output below |
 | Output does not match the schema | One resend, then treated as a stage failure | unit tests |
 | The agent skips a source, fetches the guideline for another category, or its policy search finds nothing | Calling a tool is not enough: code checks what came back. The customer lookup must have answered (`found: false` counts), the guideline for the classified category must be among the records, and so must at least one policy the company lists for that category. A policy returned for some other category does not count. The model gets one follow-up naming what is missing; if it is still missing, the report is flagged `missing_context`, capped at `low` confidence, and says which source is absent. Two exceptions: a source whose tool raised is reported as `tool_failure` instead, and an empty policy search is accepted when the company has no policy for that category (praise, in the sample data) | unit tests |
-| The report stage settles on a category other than the classifier's | Context was gathered for the classifier's category, so coverage is checked again for the report's. If that category's guideline or a policy for it was not retrieved, the report is flagged `missing_context`, capped at `low` confidence, and the reason names both categories and what is absent. When the classifier named two candidates and both guidelines were fetched, the change passes | unit tests |
+| The report stage settles on a category other than the classifier's | Context was gathered for the classifier's category, so coverage is checked again for the report's. If that category's guideline or a policy for it was not retrieved, the report is flagged `missing_context`, capped at `low` confidence, and the reason names both categories and what is absent. The change passes only when both were retrieved, as when the classifier named two candidates and the agent gathered for each | unit tests |
 | Context gathering reaches its turn limit | The loop is stopped, the report is written from what was found, flagged `missing_context` and capped at `low` confidence | unit tests |
 | No credentials | Same degraded report, plus a one-line hint on how to sign in | second output below |
 | Feedback tries to instruct the agent | The text is wrapped as data and flagged, confidence is capped at `low`, and nothing it asks for happens without a person. Urgency is still the model's reading of the message: no code check stops strong wording from raising it | [sample 04](../samples/runs/sample-04-abuse-injection/report.md) |
@@ -281,10 +281,12 @@ uv run feedback-agent eval --set runs/corrections.jsonl      # costs tokens: one
 ```
 
 `review corrections` writes every corrected report as a labelled case in the
-same format as `evals/labeled.jsonl`: the customer's words, the corrected
-category and urgency, and a note saying who corrected it and why. The officer
-judged the category and urgency, not the warning flags, so the case allows any
-flag. The eval then measures the system against what people said it got wrong.
+same format as `evals/labeled.jsonl`: the customer's words, the category and
+urgency as the officer left them, and a note saying who corrected it and why.
+When the officer corrected only one of the two, the other is the agent's own
+answer, which the officer saw and did not change. The officer judged the
+category and urgency, not the warning flags, so the case allows any flag. The
+eval then measures the system against what people said it got wrong.
 
 Tried on a copy of a committed eval run, on a case the model got wrong (real
 output, no model call):
@@ -317,17 +319,19 @@ evaluation that scores the results. Both were run against the live model.
 
 **1. Every run leaves a record.** This is the orange row at the bottom of the
 picture. Each run, whether a test or real feedback, writes down every step it
-took, in this order. Nothing about a report has to be taken on trust.
+took, in this order. The record holds the lookups, the checks and the outcome;
+the prompt sent to the AI and its raw reply are not stored.
 
 | Box in the picture | What is written down | What it lets you answer |
 |---|---|---|
-| AI calls | Each question put to the AI, with the tokens it used and the time it took | What did this report cost, and where did the time go? |
+| AI calls | Each call to the AI: which step made it, the tokens it used and the time it took | What did this report cost, and where did the time go? |
 | Lookups | What was asked for and what came back | Which records was this report built on? |
 | Checks and flags | What each check removed, the AI's own confidence next to the final one, and every warning flag raised | Why is the confidence low on this one? |
 | Run summary | One closing line: outcome, flags, AI calls, lookups, errors, tokens, seconds | How are we doing across many runs? This is the line a dashboard would read |
 
-The list of things that may be recorded is fixed in one place, and a test fails
-if the code writes anything that is not on it. A real record is here:
+The list of things that may be recorded is declared in one place, and a test
+runs five scripted cases and fails if any of them writes something that is not
+on it. A real record is here:
 [sample 01 trace](../samples/runs/sample-01-happy-path/trace.txt).
 
 **2. Quality is measured, not asserted.** Follow the letters in the picture.
@@ -346,8 +350,9 @@ output is committed under [samples/eval-full](../samples/eval-full) and
 [samples/eval-full-run2](../samples/eval-full-run2). No scores are quoted on this
 page: the customers, tickets and policies here are mock data, so a score would
 say little about real feedback. What the design shows is the loop itself. It
-runs with one command, keeps every result, and ends with an error when a change
-breaks a case that used to pass.
+runs with one command, writes every result to a folder when given `--out`, and,
+when compared with an earlier run, ends with an error if a case that used to
+pass no longer does.
 
 People feed the loop too. When an officer corrects a report, the correction
 becomes a test case; [Human review](#human-review) shows it.
@@ -373,8 +378,9 @@ id, a sequence number and a timestamp.
 
 The event names and their keys are declared in one place
 (`VOCABULARY` in [trace.py](../src/feedback_agent/trace.py)), and a test runs the
-pipeline and fails on any key that is not declared, so the format cannot drift
-without someone deciding it should.
+pipeline on five scripted cases and fails on any key that is not declared. The
+code that writes the trace accepts any key, so the check covers the paths those
+cases take and no others.
 
 This is a trace on disk, on purpose. There is no metrics backend, dashboard or
 OpenTelemetry export: for one command-line run they would add moving parts and
