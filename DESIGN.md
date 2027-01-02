@@ -14,23 +14,22 @@ guideline is fetched.
 
 Three alternatives lost. Always calling every tool is not an agent and cannot
 follow up on what it finds. A free ReAct agent owning the whole flow can skip
-the policy lookup or stop early, and is hard to test. Several agents handing
-work to each other would add hand-offs to debug and nothing else: one message
-and three small sources fit in a single context, and no part of the work is
-independent enough to split. There is no framework:
-the loop is one short function over the SDK, and a framework would hide the
-part this exercise is about.
+the policy lookup or stop early, and is hard to test. Several agents would
+only add hand-offs to debug: one message and three small sources fit in one
+context, and no part of the work is independent enough to split. No framework
+either: the loop is one short function, and a framework would hide it.
 
 **Code checks what the model claims.** The model must cite a record id for every
-fact, reference and action. Code strips any id that was not retrieved in this
-run, and caps confidence whenever something went wrong (ambiguity, unknown
-customer, failed tool, skipped source, suspected injection). The confidence a
-reviewer sees is therefore not just the model's opinion of itself.
+fact and reference; an action with none is labelled the model's own judgement.
+Code strips any id that was not retrieved in this run, and caps confidence
+whenever something went wrong (ambiguity, unknown customer, failed tool,
+skipped source, suspected injection). The confidence a reviewer sees is
+therefore not just the model's opinion of itself.
 
 **A person decides.** Every report waits for an officer to approve, override
-or reject it, including the `needs_manual_triage` report that a failed stage
-ends in. A customer's reply re-runs triage, and an officer's correction becomes
-an eval case. Neither edits a prompt.
+or reject it; the `needs_manual_triage` report of a failed stage cannot be
+approved. A customer's reply re-runs triage, and an officer's correction
+becomes an eval case. Neither edits a prompt.
 
 ## What would change for production
 
@@ -52,5 +51,5 @@ No web UI, database or deployment: they would show nothing about agent design.
 No vector search: with nine policies, keyword matching is enough and easier to
 inspect. No batch roll-ups, which the brief makes optional. The agent never
 acts on an account; it only recommends. Of the optional items I built injection
-guardrails, an eval harness and officer-mediated clarification, because each
-bears on whether the report can be trusted.
+guardrails, an eval harness and officer-mediated clarification: each bears on
+whether the report can be trusted.

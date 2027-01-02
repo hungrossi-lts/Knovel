@@ -35,12 +35,12 @@ set of test cases with known answers is scored against it. The picture under
 | 1. Receive and screen | The feedback is recorded exactly as written and scanned for text that tries to give the AI orders | Fixed rules in code | Such text is flagged and reported to the officer. It is never followed |
 | 2. Classify | The AI names the topic, how urgent it is and the customer's tone | AI model | If it is torn between two topics it says so, and the report is marked as uncertain |
 | 3. Gather the facts | The AI chooses what to look up: the customer's record and history, the guideline for this kind of case, and the policies that apply | AI model, inside limits set in code | At most six rounds. It can open only the record of the customer who wrote in. The report is flagged unless the customer lookup answered, and both the guideline for this kind of case and a policy that applies to it were retrieved |
-| 4. Write the report | A summary, the customer's situation, the rules that apply and suggested next actions | AI model | Every fact and every suggestion must name the record it came from |
+| 4. Write the report | A summary, the customer's situation, the rules that apply and suggested next actions | AI model | Every fact must name the record it came from. A suggestion with no record behind it is labelled as the agent's own judgement |
 | 5. Check the report | Each record the report cites is compared with the records that were actually looked up, and the final confidence is set | Fixed rules in code | A citation to a record that was never retrieved is removed and the report is flagged. Confidence is lowered when the customer is unknown, the topic is unclear or a lookup failed |
 | 6. A person decides | The report waits in a queue until a support officer approves it, replaces the suggested action or rejects it | A support officer | The system sends nothing to the customer and changes no account. The decision is recorded with who made it and when |
 | 6a. Ask the customer | When the report is unsure, the officer puts a question to the customer and records the reply. The feedback is triaged again with the question and the reply, and the new report replaces the first | A support officer, then steps 1 to 5 again | The officer asks, not the system. The reply is treated like the feedback itself: wrapped as data and screened for hidden instructions. The first report is kept and points at the one that replaced it |
 | 6b. Correct the AI | When the report is wrong, the officer records what the topic and urgency should have been. Each correction becomes a test case for the evaluation | A support officer | No prompt changes on its own. A person reads the evaluation result and decides what to change |
-| If an AI step fails | The run stops and saves a report marked "needs manual triage" with the customer's words, the classification if the run got that far, and the error | Fixed rules in code | Feedback is never lost and nothing is guessed. Such a report cannot be approved, only overridden or rejected |
+| If an AI step fails | The run stops and saves a report marked "needs manual triage" with the customer's words, the classification if the run got that far, and the error | Fixed rules in code | A failed AI step does not lose the customer's words, and nothing is guessed. Such a report cannot be approved, only overridden or rejected |
 
 ## The context-gathering loop
 
@@ -80,12 +80,14 @@ sequenceDiagram
    `SOP-BILLING_ISSUE`, `POL-REFUND-01`).
 2. Each successful tool call adds the records it returned to the evidence log.
 3. The report stage is given that log and the gatherer's short notes, and must
-   cite an id from the log for every customer fact, every reference and every
-   suggested action.
+   cite an id from the log for every customer fact and every reference. Each
+   suggested action lists the ids that justify it, or is marked as resting on
+   the agent's own judgement.
 4. Code then checks each citation. An id that was never retrieved is removed
    and the report is flagged. A retrieved id cited in the wrong section (a
-   policy id under "customer context") is removed with a note. An action left
-   with no source is kept but labelled as the agent's own judgement. The check
+   policy id under "customer context") is removed with a note. An action with
+   no source is kept but labelled as the agent's own judgement; 24 of the 172
+   actions in the committed runs are. The check
    is on ids, not wording: a sentence that misquotes a record it really
    retrieved would pass. Checking the wording against the record is a
    production step, not done here.
@@ -119,9 +121,13 @@ report leaves `pending_review` is a person's decision.
 | The report stage settles on a category other than the classifier's | Context was gathered for the classifier's category, so coverage is checked again for the report's. If that category's guideline or a policy for it was not retrieved, the report is flagged `missing_context`, capped at `low` confidence, and the reason names both categories and what is absent. When the classifier named two candidates and both guidelines were fetched, the change passes | unit tests |
 | Context gathering reaches its turn limit | The loop is stopped, the report is written from what was found, flagged `missing_context` and capped at `low` confidence | unit tests |
 | No credentials | Same degraded report, plus a one-line hint on how to sign in | second output below |
-| Feedback tries to instruct the agent | The text is wrapped as data, flagged, and cannot raise its own priority or approve its own refund | [sample 04](../samples/runs/sample-04-abuse-injection/report.md) |
+| Feedback tries to instruct the agent | The text is wrapped as data and flagged, confidence is capped at `low`, and nothing it asks for happens without a person. Urgency is still the model's reading of the message: no code check stops strong wording from raising it | [sample 04](../samples/runs/sample-04-abuse-injection/report.md) |
 
 `--fail-tool` and `--fail-stage` exist only to make these cases easy to show.
+
+The fallback covers a failed model call or tool call. An error outside those,
+such as a data file that cannot be read, stops the command with a message and
+saves nothing; the caller still has the feedback.
 
 A run with the report stage made to fail, after classification and context
 gathering had succeeded (real output, trimmed):
@@ -214,17 +220,21 @@ uv run feedback-agent review reply sample-02-unknown-customer --reviewer dana \
 This one calls the model. It runs the whole pipeline again on the original
 feedback together with the question and the reply, saves the result as a new
 report (`<id>-r1`, then `-r2` for a second round) and marks the first report
-`superseded`, so one case never sits in the queue twice. `--question` can be
+`superseded`, so a case that was triaged again is in the queue once. `--question` can be
 left out when the report suggests one, as sample 03 did.
 
 If the second triage fails (no credentials, a model error), the first report
-keeps its place in the queue and the same command can be run again. A follow-up
+keeps its place in the queue and the failed attempt is saved beside it as
+`<id>-r1`, marked `needs_manual_triage`. The queue shows both until the same
+command is run again and succeeds; running it again replaces the failed
+attempt. A known gap: if an officer rejects the failed attempt first, the
+command refuses to replace it. A follow-up
 never overwrites a run that is not its own, and a report that has been replaced
 can no longer be run again or decided.
 
 The reply is customer text, so it is handled like the feedback: it travels
-inside the same data tags, it is screened for hidden instructions, and it
-cannot raise its own priority. The question is screened as well, since the AI
+inside the same data tags and is screened for hidden instructions. The
+question is screened as well, since the AI
 may have drafted it from the customer's own words. The system prompts are untouched, so a first
 run behaves exactly as before and the prompt version is the same.
 
@@ -325,7 +335,7 @@ if the code writes anything that is not on it. A real record is here:
 
 | Step | What happens | Why it can be trusted |
 |---|---|---|
-| A. Test cases | Feedback messages, each with the answer a careful officer would expect. More come from support officers: a report an officer corrects becomes a new case | The expected answers were written down before the system was run on them |
+| A. Test cases | Feedback messages, each with the answer a careful officer would expect. More come from support officers: a report an officer corrects becomes a new case | The expected category and urgency were written down before the system was first run. The expected flags and required citations were added the same day, after the first sample runs and before both committed eval runs |
 | B. Run every case | One command sends every case through the system | It calls the live AI model. Only the company records are mock data |
 | C. The real system | Each case goes through steps 1 to 5 of the flow picture above; step 6 is a person and is not part of a test | It is the same code a customer's feedback would go through |
 | D. Score the result | Code compares each report with the expected answer on six measures | Flags must match exactly: a missing warning and an unexpected one both count as a miss |
@@ -354,7 +364,7 @@ id, a sequence number and a timestamp.
 | `run_start` | The model, and a fingerprint of the prompts and tool definitions, so a result can be tied to the prompt version that produced it |
 | `intake` | Channel, length, whether a customer identifier came with it, and any injection pattern found. On a follow-up run, also the report it follows and how many replies it carries |
 | `stage_start`, `stage_end` | Each stage, whether it succeeded and how long it took |
-| `llm_call` | Stage, model, stop reason, tokens in and out, duration, and the model's summarised reasoning |
+| `llm_call` | Stage, model, stop reason, tokens in and out, duration, and the model's summarised reasoning when the API returns one (most calls in the committed traces have none) |
 | `classification` | Category, second candidate, urgency, sentiment, confidence and rationale |
 | `tool_call` | Tool, input, output or error, duration, and whether a lookup was refused |
 | `gather_result` | Turns used, whether the coverage nudge fired, whether the turn limit was hit, sources still missing, and the agent's closing note |
