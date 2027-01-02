@@ -39,8 +39,15 @@ class ReviewError(ValueError):
     """The decision cannot be recorded as given."""
 
 
+def is_failed_attempt(report: FeedbackReport) -> bool:
+    """A follow-up whose triage failed. The report it follows keeps its place in the queue, so this
+    one records the attempt and is not a second case to decide."""
+    return report.status is ReportStatus.needs_manual_triage and bool(report.submission.follow_up_of)
+
+
 def list_pending(runs_dir: Path) -> list[FeedbackReport]:
-    return [report for report in list_reports(runs_dir) if report.status in REVIEWABLE]
+    reports = list_reports(runs_dir)
+    return [report for report in reports if report.status in REVIEWABLE and not is_failed_attempt(report)]
 
 
 def _check(
@@ -81,6 +88,12 @@ def _check_open(report: FeedbackReport, reviewer: str) -> None:
 
 
 def _check_waiting(report: FeedbackReport) -> None:
+    if is_failed_attempt(report):
+        first = report.submission.follow_up_of
+        raise ReviewError(
+            f"report {report.submission.id} is a failed attempt at a follow-up of {first}; "
+            f"decide {first}, or send the customer's reply to {first} again"
+        )
     if report.superseded_by:
         raise ReviewError(
             f"report {report.submission.id} was already replaced by its follow-up {report.superseded_by}"

@@ -145,7 +145,7 @@ officers corrected as eval cases. Details and real output:
 ## Eval and tests
 
 ```bash
-uv run pytest -q              # 351 tests, offline, against a fake model client
+uv run pytest -q              # 354 tests, offline, against a fake model client
 uv run ruff check .
 uv run feedback-agent eval --full --compare samples/eval-full/results.jsonl   # costs tokens
 ```

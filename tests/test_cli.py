@@ -288,6 +288,50 @@ def test_a_follow_up_that_fails_leaves_the_first_report_in_the_queue_and_can_be_
     assert retried.status is ReportStatus.pending_review and len(retried.submission.clarifications) == 1
 
 
+def fail_a_follow_up(runs, sample_file, capsys):
+    run_sample(runs, sample_file, capsys)
+    failing = fake_factory([StageError("classify", "authentication failed")], [])
+    main(reply_argv(runs, "--question", "Which payment?"), llm_factory=failing)
+    capsys.readouterr()
+
+
+def test_a_failed_follow_up_attempt_is_not_a_second_entry_in_the_queue(tmp_path, sample_file, capsys):
+    runs = tmp_path / "runs"
+    fail_a_follow_up(runs, sample_file, capsys)
+    assert main(["review", "list", "--runs-dir", str(runs)]) == 0
+    listed = capsys.readouterr().out
+    assert "sample-01 " in listed and "sample-01-r1" not in listed
+
+
+def test_a_failed_follow_up_attempt_cannot_be_decided_so_the_reply_can_still_be_sent_again(
+    tmp_path, sample_file, capsys
+):
+    runs = tmp_path / "runs"
+    fail_a_follow_up(runs, sample_file, capsys)
+    reject = ["review", "reject", "sample-01-r1", "--reviewer", "dana", "--note", "failed run"]
+    assert main([*reject, "--runs-dir", str(runs)]) != 0
+    err = capsys.readouterr().err
+    assert "failed attempt" in err and "sample-01" in err and len(err.splitlines()) == 1
+    assert load_report(runs, "sample-01-r1").status is ReportStatus.needs_manual_triage
+
+    assert main(reply_argv(runs, "--question", "Which payment?"), llm_factory=fake_factory(*HAPPY)) == 0
+    assert load_report(runs, "sample-01").superseded_by == "sample-01-r1"
+
+
+def test_a_failed_follow_up_attempt_cannot_be_answered_in_place_of_the_first_report(
+    tmp_path, sample_file, capsys
+):
+    runs = tmp_path / "runs"
+    fail_a_follow_up(runs, sample_file, capsys)
+
+    def no_model(settings, trace, fail_stages):
+        raise AssertionError("the model must not be called")
+
+    argv = [arg if arg != "sample-01" else "sample-01-r1" for arg in reply_argv(runs, "--question", "Which?")]
+    assert main(argv, llm_factory=no_model) != 0
+    assert "failed attempt" in capsys.readouterr().err
+
+
 def test_a_follow_up_never_overwrites_an_unrelated_run_with_the_same_id(tmp_path, sample_file, capsys):
     runs = tmp_path / "runs"
     run_sample(runs, sample_file, capsys)

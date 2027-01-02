@@ -220,15 +220,14 @@ uv run feedback-agent review reply sample-02-unknown-customer --reviewer dana \
 This one calls the model. It runs the whole pipeline again on the original
 feedback together with the question and the reply, saves the result as a new
 report (`<id>-r1`, then `-r2` for a second round) and marks the first report
-`superseded`, so a case that was triaged again is in the queue once. `--question` can be
+`superseded`, so one case is in the queue once. `--question` can be
 left out when the report suggests one, as sample 03 did.
 
 If the second triage fails (no credentials, a model error), the first report
-keeps its place in the queue and the failed attempt is saved beside it as
-`<id>-r1`, marked `needs_manual_triage`. The queue shows both until the same
-command is run again and succeeds; running it again replaces the failed
-attempt. A known gap: if an officer rejects the failed attempt first, the
-command refuses to replace it. A follow-up
+keeps its place in the queue and the same command can be run again. The failed
+attempt is saved as `<id>-r1`, marked `needs_manual_triage`, so its error and
+trace can be read with `review show`. It is not a second entry in the queue and
+cannot be decided or answered; the next attempt replaces it. A follow-up
 never overwrites a run that is not its own, and a report that has been replaced
 can no longer be run again or decided.
 
