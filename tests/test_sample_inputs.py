@@ -38,3 +38,21 @@ def test_each_saved_run_was_made_from_its_input_and_after_the_feedback_arrived(p
     first_event = json.loads((run / "trace.jsonl").read_text(encoding="utf-8").splitlines()[0])
     assert saved.submission == submission  # an edited input needs its run made again
     assert submission.received_at <= datetime.fromisoformat(first_event["at"])
+
+
+FAILED_STAGE_RUN = Path("samples/failed-stage/sample-01-happy-path")
+
+
+def test_the_failed_model_call_run_kept_the_feedback_and_the_classification():
+    submission = load_submission(Path("samples/inputs/01-happy-path.json"))
+    saved = FeedbackReport.model_validate_json((FAILED_STAGE_RUN / "report.json").read_text(encoding="utf-8"))
+    events = [
+        json.loads(line)
+        for line in (FAILED_STAGE_RUN / "trace.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert saved.submission == submission
+    assert saved.status == "needs_manual_triage"
+    assert saved.error == "report: injected fault"
+    assert saved.classification is not None
+    assert saved.suggested_actions == []
+    assert any(e.get("stage") == "gather" and e.get("ok") is True for e in events)

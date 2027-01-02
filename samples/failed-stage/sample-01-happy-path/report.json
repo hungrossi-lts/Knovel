@@ -1,0 +1,38 @@
+{
+  "submission": {
+    "id": "sample-01-happy-path",
+    "text": "Hi, our December invoice seems to have been charged twice. Two payments of $2,400 left our account on 1 December. Could you please refund the duplicate? Thanks, Meridian Logistics accounts team",
+    "customer_id": "CUST-1001",
+    "email": null,
+    "channel": "email",
+    "received_at": "2026-12-31T09:00:00Z",
+    "follow_up_of": null,
+    "clarifications": []
+  },
+  "status": "needs_manual_triage",
+  "classification": {
+    "category": "billing_issue",
+    "secondary_category": null,
+    "urgency": "high",
+    "sentiment": "neutral",
+    "confidence": "high",
+    "rationale": "The customer reports the December invoice was \"charged twice\", with \"two payments of $2,400\" on 1 December, and asks for a refund of the duplicate. Money apparently taken wrongly makes this high urgency, though the tone is polite.",
+    "clarifying_question": null
+  },
+  "summary": "Automatic triage failed at the report stage; the original feedback is attached for manual handling.",
+  "category": "billing_issue",
+  "urgency": "high",
+  "urgency_change_reason": null,
+  "customer_context": [],
+  "references": [],
+  "suggested_actions": [],
+  "confidence": "low",
+  "confidence_reasons": [
+    "report failed: injected fault"
+  ],
+  "flags": [],
+  "open_questions": [],
+  "error": "report: injected fault",
+  "reviews": [],
+  "superseded_by": null
+}

@@ -113,7 +113,7 @@ report leaves `pending_review` is a person's decision.
 | Ambiguous classification | Both categories are carried into the report, confidence is capped at `low`, a clarifying question is added. Once the officer has the answer, `review reply` triages again with it | [sample 03](../samples/runs/sample-03-ambiguous/report.md) and its [follow-up](../samples/runs/sample-03-ambiguous-r1/report.md) |
 | No matching customer | The tool returns `found: false` as a normal result. The report says the customer is unknown, leaves customer context empty and suggests identifying them | [sample 02](../samples/runs/sample-02-unknown-customer/report.md) |
 | A tool call fails | The error goes back to the model as an error result so it can carry on; the run is flagged and confidence capped | [sample 05](../samples/runs/sample-05-tool-failure/trace.txt), run with `--fail-tool search_policies` |
-| A model call fails, is refused or is cut off | The SDK retries transient errors itself. If the stage still fails, the run saves a `needs_manual_triage` report holding the feedback, the classification and flags already worked out, and the error. Nothing is dropped | `--fail-stage report`, output below |
+| A model call fails, is refused or is cut off | The SDK retries transient errors itself. If the stage still fails, the run saves a `needs_manual_triage` report holding the feedback, the classification and flags already worked out, and the error. Nothing is dropped | [This run](../samples/failed-stage/sample-01-happy-path/report.md) of sample 01's input, made with `--fail-stage report`; output below |
 | Output does not match the schema | One resend, then treated as a stage failure | unit tests |
 | The agent skips a source, fetches the guideline for another category, or its policy search finds nothing | Calling a tool is not enough: code checks what came back. The customer lookup must have answered (`found: false` counts), the guideline for the classified category must be among the records, and so must at least one policy the company lists for that category. A policy returned for some other category does not count. The model gets one follow-up naming what is missing; if it is still missing, the report is flagged `missing_context`, capped at `low` confidence, and says which source is absent. Two exceptions: a source whose tool raised is reported as `tool_failure` instead, and an empty policy search is accepted when the company has no policy for that category (praise, in the sample data) | unit tests |
 | The report stage settles on a category other than the classifier's | Context was gathered for the classifier's category, so coverage is checked again for the report's. If that category's guideline or a policy for it was not retrieved, the report is flagged `missing_context`, capped at `low` confidence, and the reason names both categories and what is absent. When the classifier named two candidates and both guidelines were fetched, the change passes | unit tests |
@@ -127,16 +127,16 @@ A run with the report stage made to fail, after classification and context
 gathering had succeeded (real output, trimmed):
 
 ```text
-$ uv run feedback-agent run --file samples/inputs/01-happy-path.json --fail-stage report
+$ uv run feedback-agent run --file samples/inputs/01-happy-path.json --fail-stage report --runs-dir samples/failed-stage
 ...
-[15] stage_end   stage=gather  ok=true  duration_ms=10594
+[15] stage_end   stage=gather  ok=true  duration_ms=10139
 ...
 [17] stage_start stage=report
 [18] llm_call    stage=report  error=injected fault  duration_ms=0
 [19] stage_end   stage=report  ok=false  duration_ms=0
 [20] error       stage=report  reason=injected fault
-[21] run_summary status=needs_manual_triage  category=billing_issue  urgency=high  confidence=low  llm_calls=4  tool_calls=5  tool_errors=0  input_tokens=7693  output_tokens=1293  duration_ms=12679
-Saved to runs/sample-01-happy-path
+[21] run_summary status=needs_manual_triage  category=billing_issue  urgency=high  confidence=low  llm_calls=4  tool_calls=5  tool_errors=0  input_tokens=7693  output_tokens=1270  duration_ms=11927
+Saved to samples/failed-stage/sample-01-happy-path
 # Feedback report sample-01-happy-path
 
 - Status: `needs_manual_triage`
@@ -375,7 +375,9 @@ already in use, and `run_summary` is the record a dashboard would be built on.
 Five runs against the live model (`claude-opus-5-6`, 1 January 2027), committed
 as they came out, and one follow-up run made after a customer's reply was
 recorded on sample 03. Each folder under `samples/runs/` holds the report and
-the full trace.
+the full trace. The run with the failing report call shown under
+[Failure handling](#failure-handling) is kept apart, in `samples/failed-stage/`;
+it was made on 2 January 2027 from the input of sample 01.
 
 | Sample | What was sent | What came back | Output |
 |---|---|---|---|
