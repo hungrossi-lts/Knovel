@@ -357,8 +357,9 @@ evals/               labelled set
 tests/
 ```
 
-The architecture diagram is Mermaid in the README, which GitHub renders: one
-flowchart of the stages and one sequence diagram of the tool loop.
+The architecture diagram was planned as Mermaid in the README, which GitHub
+renders: one flowchart of the stages and one sequence diagram of the tool loop.
+The flowchart was later replaced by a drawn diagram (see the amendments below).
 
 ### Testing
 
@@ -478,7 +479,7 @@ proportion for a two-day exercise and would grade the model with itself.
 table for dollar cost, a larger labelled set, repeated-run statistics.
 
 **Also added:** a diagram for a non-technical reader
-(`docs/feedback-flow.svg`, at the top of the README), with a table that says for
+(`docs/feedback-flow.svg`, at the top of the README at the time), with a table that says for
 each step what happens, who does it and what protects the customer.
 
 A second diagram was added later
@@ -501,6 +502,8 @@ now opens with the architecture.
 A third diagram (`docs/system-parts.svg`, under Architecture in the README)
 replaced the earlier flowchart there. It shows the same steps top to bottom and
 colours each box by what it is: code, AI model, data, safety net or a person.
+When the README was shortened to a front page, the first two diagrams moved to
+`docs/how-it-works.md`; the README now shows only the third.
 
 ## Amendment: stricter coverage check (2027-01-01)
 
@@ -603,7 +606,9 @@ run's flags; and the suggested question reached the prompts unscanned. The live
 follow-up of sample 03 was made again after the fixes, with the same category,
 urgency and flag.
 
-All three diagrams show both loops as dashed arrows leaving the officer.
+`system-parts.svg` and `feedback-flow.svg` show both loops as dashed arrows
+leaving the officer. `quality-loop.svg` shows only the second: corrections
+becoming test cases.
 
 ## Amendment: relevant policies and category changes (2027-01-01)
 

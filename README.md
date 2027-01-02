@@ -113,9 +113,10 @@ uv run ruff check .
 uv run feedback-agent eval --full --compare samples/eval-full/results.jsonl   # costs tokens
 ```
 
-`evals/labeled.jsonl` holds 15 labelled items. The eval scores category,
-urgency, flags, clean grounding and required citations, and exits with an error
-when an item that used to pass no longer does. Two full runs are committed
+`evals/labeled.jsonl` holds 15 labelled items. The eval scores six things:
+category, urgency (exact, and within one level), flags, clean grounding and
+required citations. It exits with an error when an item that used to pass no
+longer does. Two full runs are committed
 under [samples/eval-full](samples/eval-full) and
 [samples/eval-full-run2](samples/eval-full-run2).
 
